@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NPSVAS — Academic System Status</title>
+<link rel="stylesheet" href="./css/aegis.css">
+<style>
+canvas.bg{position:fixed;inset:0;pointer-events:none;z-index:0}
+#cv-matrix{opacity:.06}
+main{position:relative;z-index:10;padding:var(--nav-h) 0 5rem;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center}
+
+/* CONNECTION DIAGRAM */
+.conn-stage{width:100%;max-width:900px;padding:2rem}
+.conn-title{font-family:var(--sync);font-size:2rem;font-weight:700;color:#fff;text-align:center;margin-bottom:.5rem}
+.conn-sub{font-family:var(--mono);font-size:.62rem;letter-spacing:3px;color:rgba(0,255,231,.4);text-align:center;margin-bottom:3rem}
+
+/* FLOW DIAGRAM */
+.flow{display:flex;align-items:center;justify-content:center;gap:0;margin-bottom:3rem;flex-wrap:wrap}
+.flow-node{display:flex;flex-direction:column;align-items:center;gap:.6rem;min-width:100px}
+.fn-box{width:80px;height:80px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.6rem;border:2px solid;position:relative}
+.fn-box.active{animation:node-pulse 2s ease-in-out infinite}
+@keyframes node-pulse{0%,100%{box-shadow:0 0 15px var(--nc)}50%{box-shadow:0 0 35px var(--nc),0 0 60px rgba(var(--nc-rgb),.2)}}
+.fn-client{--nc:var(--c);--nc-rgb:0,255,231;border-color:var(--c);background:rgba(0,255,231,.1)}
+.fn-server{--nc:var(--v);--nc-rgb:123,47,255;border-color:var(--v);background:rgba(123,47,255,.1)}
+.fn-mem{--nc:var(--a);--nc-rgb:255,180,0;border-color:var(--a);background:rgba(255,180,0,.1)}
+.fn-ws{--nc:var(--g);--nc-rgb:0,255,136;border-color:var(--g);background:rgba(0,255,136,.1)}
+.fn-label{font-family:var(--mono);font-size:.58rem;letter-spacing:1.5px;text-align:center;line-height:1.5}
+
+/* CONNECTION PIPE */
+.flow-pipe{flex:1;min-width:60px;max-width:100px;height:2px;position:relative;overflow:visible}
+.fp-line{height:1px;background:linear-gradient(90deg,rgba(0,255,231,.2),rgba(0,255,231,.5),rgba(0,255,231,.2));top:50%;position:absolute;left:0;right:0}
+.fp-packet{position:absolute;width:8px;height:8px;border-radius:50%;top:50%;transform:translateY(-50%);animation:pkt 1.4s ease-in-out infinite}
+.fp-packet.p1{background:var(--c);box-shadow:0 0 8px var(--c);animation-delay:0s}
+.fp-packet.p2{background:var(--v);box-shadow:0 0 8px var(--v);animation-delay:.5s}
+.fp-packet.p3{background:var(--a);box-shadow:0 0 8px var(--a);animation-delay:1s}
+@keyframes pkt{0%{left:-8px;opacity:0}20%{opacity:1}80%{opacity:1}100%{left:100%;opacity:0}}
+
+/* LOG TERMINAL */
+.conn-terminal{background:rgba(1,6,12,.97);border:1px solid var(--bb);width:100%;max-width:900px;margin:0 auto}
+.ct-bar{display:flex;align-items:center;justify-content:space-between;padding:.65rem 1.1rem;background:rgba(0,255,231,.05);border-bottom:1px solid var(--b)}
+.ct-dots{display:flex;gap:.4rem}
+.ct-d{width:9px;height:9px;border-radius:50%}
+.ct-title{font-family:var(--mono);font-size:.58rem;letter-spacing:2px;color:rgba(0,255,231,.4)}
+.ct-body{padding:1.2rem;font-family:var(--mono);font-size:.68rem;line-height:1.9;min-height:280px;max-height:340px;overflow-y:auto}
+.ct-line{display:flex;gap:.7rem;animation:fadein-ln .25s ease}
+@keyframes fadein-ln{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.ct-ts{color:rgba(184,234,244,.22);flex-shrink:0}
+.ct-tag{flex-shrink:0;width:70px;font-size:.6rem;letter-spacing:1.5px}
+.tag-sys{color:rgba(0,255,231,.5)}.tag-ws{color:var(--v)}.tag-db{color:var(--a)}.tag-api{color:var(--g)}.tag-scan{color:var(--c)}.tag-err{color:var(--r)}
+.ct-msg{color:rgba(184,234,244,.7)}
+.ct-cur{display:inline-block;width:7px;height:13px;background:var(--c);vertical-align:middle;animation:blink-t .65s step-end infinite}
+
+/* STATUS GRID */
+.status-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;width:100%;max-width:900px;margin-bottom:2rem}
+.sg-card{background:rgba(1,7,13,.95);border:1px solid var(--b);padding:1.4rem;text-align:center;position:relative;overflow:hidden;transition:border-color .3s}
+.sg-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--c),transparent);transform:scaleX(0);transition:transform .5s}
+.sg-card.connected{border-color:rgba(0,255,136,.3)}
+.sg-card.connected::before{background:linear-gradient(90deg,transparent,var(--g),transparent);transform:scaleX(1)}
+.sg-card.warning{border-color:rgba(255,180,0,.3)}
+.sg-card.warning::before{background:linear-gradient(90deg,transparent,var(--a),transparent);transform:scaleX(1)}
+.sg-icon{font-size:1.6rem;margin-bottom:.6rem;display:block}
+.sg-label{font-family:var(--mono);font-size:.56rem;letter-spacing:2px;color:rgba(184,234,244,.35);margin-bottom:.4rem;display:block;text-transform:uppercase}
+.sg-val{font-family:var(--disp);font-size:1rem;font-weight:700;display:block}
+.sg-status{font-family:var(--mono);font-size:.54rem;letter-spacing:1.5px;margin-top:.3rem;display:block}
+.s-ok{color:var(--g)}.s-warn{color:var(--a)}.s-err{color:var(--r)}.s-info{color:var(--c)}
+
+/* BACK BTN */
+.back-btn{position:fixed;top:calc(var(--nav-h) + 1rem);left:2rem;z-index:100}
+</style>
+</head>
+<body>
+<div id="cur"></div><div id="cur-r"></div>
+<canvas class="bg" id="cv-matrix"></canvas>
+
+<nav class="nav">
+  <a href="/" class="nav-logo"><div class="nav-logo-hex"><svg viewBox="0 0 34 34" fill="none"><polygon points="17,2 30,9.5 30,24.5 17,32 4,24.5 4,9.5" stroke="#00ffe7" stroke-width="1.2" fill="rgba(0,255,231,.07)"/><circle cx="17" cy="17" r="4" fill="#00ffe7" opacity=".95"/></svg></div><span class="nav-wordmark">NPSVAS</span></a>
+  <ul class="nav-links"><li><a href="/">HOME</a></li><li><a href="/scanner">SCANNER</a></li><li><a href="/threats">THREATS</a></li><li><a href="/dashboard">DASHBOARD</a></li></ul>
+  <div class="nav-r"><div class="nav-dot db-orb-wrap db-demo"><div class="db-orb-dot"></div><span class="db-label">DEMO MODE</span></div><button class="btn-nav" id="nav-login-btn" onclick="window.location='/'">SIGN IN</button><button class="btn-nav hidden" id="nav-user-btn" onclick="window.location='/dashboard'"></button><button class="btn-nav hidden" id="nav-logout-btn" onclick="logoutUser()">LOGOUT</button></div>
+</nav>
+
+<main>
+<div class="conn-stage">
+  <div class="conn-title">Academic System Status Architecture</div>
+  <div class="conn-sub">ACADEMIC DATABASE CONNECTION · WEBSOCKET STREAMS · ACTIVE ANIMATION</div>
+
+  <!-- STATUS CARDS -->
+  <div class="status-grid" id="status-grid">
+    <div class="sg-card" id="card-api">
+      <span class="sg-icon">🖥</span>
+      <span class="sg-label">API Server</span>
+      <span class="sg-val text-c" id="sv-api">CHECKING</span>
+      <span class="sg-status s-info" id="ss-api">CONNECTING...</span>
+    </div>
+    <div class="sg-card" id="card-ws">
+      <span class="sg-icon">⚡</span>
+      <span class="sg-label">WebSocket</span>
+      <span class="sg-val" id="sv-ws">OFFLINE</span>
+      <span class="sg-status s-warn" id="ss-ws">AWAITING...</span>
+    </div>
+    <div class="sg-card" id="card-db">
+      <span class="sg-icon">💾</span>
+      <span class="sg-label">Academic Data Store</span>
+      <span class="sg-val" id="sv-db">DEMO</span>
+      <span class="sg-status s-info" id="ss-db">IN-MEMORY</span>
+    </div>
+    <div class="sg-card" id="card-engine">
+      <span class="sg-icon">🎯</span>
+      <span class="sg-label">Academic Scan Engine</span>
+      <span class="sg-val" id="sv-engine">v4.9.2</span>
+      <span class="sg-status s-ok" id="ss-engine">ACTIVE</span>
+    </div>
+  </div>
+
+  <!-- FLOW DIAGRAM -->
+  <div class="flow">
+    <div class="flow-node">
+      <div class="fn-box fn-client active"><span>🌐</span></div>
+      <div class="fn-label"><span style="color:var(--c)">BROWSER</span><br><span style="color:rgba(184,234,244,.35);font-size:.52rem">CLIENT</span></div>
+    </div>
+    <div class="flow-pipe">
+      <div class="fp-line"></div>
+      <div class="fp-packet p1"></div>
+      <div class="fp-packet p2"></div>
+    </div>
+    <div class="flow-node">
+      <div class="fn-box fn-server active"><span>⚙</span></div>
+      <div class="fn-label"><span style="color:#bb99ff">EXPRESS</span><br><span style="color:rgba(184,234,244,.35);font-size:.52rem">ACADEMIC SERVER :4000</span></div>
+    </div>
+    <div class="flow-pipe">
+      <div class="fp-line"></div>
+      <div class="fp-packet p2"></div>
+      <div class="fp-packet p3"></div>
+    </div>
+    <div class="flow-node">
+      <div class="fn-box fn-mem active"><span>💾</span></div>
+      <div class="fn-label"><span style="color:var(--a)">ACADEMIC MEMSTORE</span><br><span style="color:rgba(184,234,244,.35);font-size:.52rem">IN-MEMORY</span></div>
+    </div>
+    <div class="flow-pipe">
+      <div class="fp-line"></div>
+      <div class="fp-packet p1"></div>
+      <div class="fp-packet p3"></div>
+    </div>
+    <div class="flow-node">
+      <div class="fn-box fn-ws active"><span>📡</span></div>
+      <div class="fn-label"><span style="color:var(--g)">ACADEMIC SOCKET.IO</span><br><span style="color:rgba(184,234,244,.35);font-size:.52rem">WEBSOCKET</span></div>
+    </div>
+  </div>
+
+  <!-- LIVE LOG TERMINAL -->
+  <div class="conn-terminal">
+    <div class="ct-bar">
+      <div class="ct-dots">
+        <div class="ct-d" style="background:#ff5f57"></div>
+        <div class="ct-d" style="background:#febc2e"></div>
+        <div class="ct-d" style="background:#27c840"></div>
+      </div>
+      <span class="ct-title">ACADEMIC SYSTEM LOG // ACTIVE</span>
+      <div style="display:flex;align-items:center;gap:.4rem"><div class="pulse r" style="width:6px;height:6px"></div><span style="font-family:var(--mono);font-size:.54rem;letter-spacing:2px;color:rgba(0,255,231,.4)">ACTIVE</span></div>
+    </div>
+    <div class="ct-body" id="ct-body">
+      <div class="ct-line"><span class="ct-ts">--:--:--</span><span class="ct-tag tag-sys">SYSTEM</span><span class="ct-msg">Initializing NPSVAS academic system status monitor...</span></div>
+      <div class="ct-line"><span class="ct-ts" id="t-ts">--:--:--</span><span class="ct-tag tag-sys">SYSTEM</span><span id="t-active"></span><span class="ct-cur"></span></div>
+    </div>
+  </div>
+</div>
+</main>
+
+<div class="ticker-bar"><div class="ticker-tag"><div class="pulse r"></div>ACADEMIC</div><div class="ticker-scroll"><div class="ticker-inner" id="ticker"></div></div></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/aegis-core.js"></script>
+<script>
+initMatrix('cv-matrix');
+buildTicker('ticker',['ACADEMIC API SERVER ONLINE — HTTP :4000','ACADEMIC WEBSOCKET STREAMING ACTIVE','ACADEMIC IN-MEMORY DATASTORE OPERATIONAL','ACADEMIC SCAN ENGINE ACTIVE — v4.9.2','CVE DATABASE LOADED — 200,847 SIGNATURES']);
+
+function ts() { return new Date().toISOString().slice(11,19); }
+function addLog(tag, msg, cls='tag-sys') {
+  const body = document.getElementById('ct-body');
+  const active = body.querySelector('.ct-line:last-child');
+  const div = document.createElement('div');
+  div.className = 'ct-line';
+  div.innerHTML = `<span class="ct-ts">${ts()}</span><span class="ct-tag ${cls}">${tag}</span><span class="ct-msg">${msg}</span>`;
+  body.insertBefore(div, active);
+  body.scrollTop = body.scrollHeight;
+}
+
+// Update status card
+function setCard(id, val, status, cls, state='') {
+  const card = document.getElementById('card-'+id);
+  const sv = document.getElementById('sv-'+id);
+  const ss = document.getElementById('ss-'+id);
+  if (sv) { sv.textContent = val; sv.style.color = cls==='s-ok'?'var(--g)':cls==='s-err'?'var(--r)':cls==='s-warn'?'var(--a)':'var(--c)'; }
+  if (ss) { ss.textContent = status; ss.className = 'sg-status '+cls; }
+  if (card && state) { card.className = 'sg-card ' + state; }
+}
+
+// Boot sequence
+const bootLog = [
+  [100,  'SYS','Loading environment config...','tag-sys'],
+  [500,  'SYS','Starting Express.js HTTP server on :4000','tag-sys'],
+  [900,  'API','GET /api/dashboard/health → 200 OK','tag-api'],
+  [1300, 'WS', 'Socket.IO server initialized','tag-ws'],
+  [1700, 'DB', 'MemStore initialized — 12 threat records seeded','tag-db'],
+  [2100, 'SYS','CVE database loaded — 200,847 signatures','tag-sys'],
+  [2500,  'SYS','Academic Scan Engine v4.9.2 active — 0 active scans','tag-scan'],
+  [2900, 'API','POST /api/auth/demo → 200 OK — Authenticated academic user session established','tag-api'],
+  [3300, 'WS', 'Client connected — broadcasting welcome payload','tag-ws'],
+  [3700, 'SYS','Threat feed broadcast interval: 4000ms','tag-sys'],
+  [4100, 'WS', 'threat:live → CVE-2024-38063 broadcast to 1 client','tag-ws'],
+  [4500, 'API','GET /api/threats?limit=100 → 200 OK (12 records)','tag-api'],
+  [4900, 'SCAN','POST /api/scans → scan_abc123 queued','tag-scan'],
+  [5300, 'SCAN','scan_abc123: initializing → scanning (22%)','tag-scan'],
+  [5700, 'SCAN','scan_abc123: Port 22/SSH OPEN — OpenSSH 8.9p1','tag-scan'],
+  [6100, 'SCAN','scan_abc123: Port 80/HTTP OPEN — Apache 2.4.54','tag-scan'],
+  [6500, 'SCAN','scan_abc123: CVE-2024-38063 MATCHED — CRITICAL 9.8','tag-err'],
+  [6900, 'SCAN','scan_abc123: complete → 3 critical, 2 high vulns','tag-err'],
+  [7300, 'WS', 'scan:complete event → broadcast to subscriber','tag-ws'],
+  [7700, 'DB', 'Scan record persisted to MemStore','tag-db'],
+  [8100, 'SYS','All academic systems nominal — uptime: 8s','tag-sys'],
+];
+
+bootLog.forEach(([delay, tag, msg, cls]) => {
+  setTimeout(() => addLog(tag, msg, cls), delay);
+});
+
+// Check API health
+setTimeout(async () => {
+  try {
+    const r = await API.get('/dashboard/health');
+    const h = r.health;
+    setCard('api', 'ONLINE', 'HTTP :4000 ACTIVE', 's-ok', 'connected');
+    setCard('engine', 'v'+h.version, 'ACTIVE', 's-ok', 'connected');
+    addLog('API', `Health check OK — uptime: ${h.uptime}s | heap: ${h.memory?.heapUsed}`, 'tag-api');
+  } catch(e) {
+    setCard('api', 'ERROR', e.message, 's-err', 'warning');
+  }
+}, 1000);
+
+// WS
+WS.on('ws:connected', () => {
+  setCard('ws', 'ONLINE', 'WS STREAM ACTIVE', 's-ok', 'connected');
+  setCard('db', 'DEMO', 'IN-MEMORY ACTIVE', 's-info', 'connected');
+  addLog('WS', 'WebSocket connected — socket.id: ' + WS.socket?.id, 'tag-ws');
+});
+WS.on('ws:welcome', d => {
+  addLog('WS', `Welcome payload received — platform: NPSVAS v${d.version}`, 'tag-ws');
+  addLog('DB', `MemStore stats: ${d.platformStats?.cveDatabase} CVEs loaded`, 'tag-db');
+});
+WS.on('threat:live', d => {
+  addLog('WS', `threat:live → ${d.cveId} | CVSS ${d.cvss} | ${(d.severity||'').toUpperCase()}`, d.severity==='critical'?'tag-err':'tag-ws');
+});
+WS.on('stats:update', d => {
+  addLog('SYS', `Stats broadcast → ${d.totalScans} scans | ${d.connectedClients} clients | uptime: ${d.uptime}s`, 'tag-sys');
+});
+WS.on('ws:disconnected', () => {
+  setCard('ws', 'OFFLINE', 'RECONNECTING...', 's-warn', 'warning');
+  addLog('WS', 'WebSocket disconnected — attempting reconnect', 'tag-err');
+});
+
+// Continuous log
+const continuousLogs = [
+  ['SYS','Threat feed cycle #1 — CVE-2024-38063 broadcast','tag-sys'],
+  ['WS','stats:update dispatched to all clients','tag-ws'],
+  ['API','GET /api/threats → 200 OK (12 records)','tag-api'],
+  ['SCAN','No active scans — engine idle','tag-scan'],
+  ['SYS','Memory GC cycle complete — heap stable','tag-sys'],
+  ['DB','MemStore health check — 0 scans stored','tag-db'],
+  ['WS','threat:live → CVE-2024-21413 broadcast','tag-ws'],
+  ['SYS','Ping/pong heartbeat acknowledged','tag-sys'],
+];
+let ci = 0;
+setInterval(() => {
+  const [tag, msg, cls] = continuousLogs[ci++ % continuousLogs.length];
+  addLog(tag, msg, cls);
+}, 5000);
+</script>
+</body>
+</html>

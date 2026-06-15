@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NPSVAS — Academic Vulnerability Intelligence</title>
+<link rel="stylesheet" href="./css/aegis.css">
+<style>
+canvas.bg{position:fixed;inset:0;pointer-events:none}
+#cv-matrix{z-index:0}#cv-part{z-index:2}
+#vignette{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse 100% 100% at 50% 50%,transparent 30%,rgba(1,8,14,.75) 100%)}
+#scan-beam{z-index:4}
+main{position:relative;z-index:10;padding:var(--nav-h) 0 4rem}
+
+.page-header{padding:3.5rem 3.5rem 0}
+.ph-title{font-family:var(--sync);font-size:clamp(2rem,3.5vw,3.2rem);font-weight:700;color:#fff;letter-spacing:1px;line-height:1}
+.ph-title em{font-style:normal;background:linear-gradient(90deg,var(--r),var(--a));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.ph-sub{font-family:var(--mono);font-size:.6rem;letter-spacing:2.5px;color:rgba(0,255,231,.4);margin-top:.6rem}
+
+/* STATS BAR */
+.threat-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(0,255,231,.1);border:1px solid var(--b);margin:2rem 3.5rem 0}
+.ts-cell{background:var(--bg2);padding:1.5rem;text-align:center;position:relative;overflow:hidden}
+.ts-cell::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--c),transparent);transform:scaleX(0);transition:transform .5s}
+.ts-cell:hover::before{transform:scaleX(1)}
+.ts-n{font-family:var(--disp);font-size:1.8rem;font-weight:900;display:block;line-height:1}
+.ts-l{font-family:var(--mono);font-size:.54rem;letter-spacing:2px;color:rgba(184,234,244,.3);margin-top:.4rem;display:block;text-transform:uppercase}
+
+/* MAIN LAYOUT */
+.threat-layout{display:grid;grid-template-columns:280px 1fr;gap:2rem;padding:2rem 3.5rem}
+
+/* FILTERS */
+.filter-panel{background:rgba(1,7,13,.97);border:1px solid var(--b);height:fit-content;position:sticky;top:calc(var(--nav-h) + 1rem)}
+.fp-hdr{padding:.9rem 1.2rem;border-bottom:1px solid var(--b);background:rgba(0,255,231,.04);font-family:var(--mono);font-size:.6rem;letter-spacing:3px;color:var(--c)}
+.fp-body{padding:1.2rem}
+.filter-group{margin-bottom:1.4rem}
+.fg-ttl{font-family:var(--mono);font-size:.56rem;letter-spacing:2.5px;color:rgba(0,255,231,.4);margin-bottom:.7rem;text-transform:uppercase;display:flex;align-items:center;gap:.5rem}
+.fg-ttl::before{content:'';flex:1;height:1px;background:rgba(0,255,231,.1)}
+.filter-btn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:.5rem .7rem;font-family:var(--mono);font-size:.58rem;letter-spacing:1px;border:1px solid rgba(0,255,231,.1);color:rgba(184,234,244,.45);background:transparent;cursor:none;transition:all .2s;margin-bottom:.4rem;text-align:left}
+.filter-btn:hover{border-color:rgba(0,255,231,.25);color:rgba(0,255,231,.75)}
+.filter-btn.on{border-color:var(--c);color:var(--c);background:rgba(0,255,231,.06)}
+.filter-count{font-family:var(--disp);font-size:.65rem;font-weight:700}
+.filter-btn.on .filter-count{color:var(--c)}
+
+/* FEED */
+.feed-area{}
+.feed-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem;flex-wrap:wrap;gap:.8rem}
+.search-wrap{flex:1;max-width:400px;position:relative}
+.search-input{width:100%;background:rgba(0,255,231,.04);border:1px solid rgba(0,255,231,.18);color:var(--c);padding:.65rem 1rem .65rem 2.5rem;font-family:var(--mono);font-size:.7rem;outline:none;transition:border-color .25s;cursor:none}
+.search-input:focus{border-color:var(--c)}
+.search-input::placeholder{color:rgba(0,255,231,.25)}
+.search-icon{position:absolute;left:.8rem;top:50%;transform:translateY(-50%);color:rgba(0,255,231,.4);font-size:.85rem}
+.sort-wrap{display:flex;gap:.5rem}
+.sort-btn{font-family:var(--mono);font-size:.56rem;letter-spacing:1.5px;padding:.45rem .8rem;border:1px solid rgba(0,255,231,.15);color:rgba(184,234,244,.4);background:transparent;cursor:none;transition:all .2s;text-transform:uppercase}
+.sort-btn:hover{border-color:rgba(0,255,231,.3);color:rgba(0,255,231,.7)}
+.sort-btn.on{border-color:var(--c);color:var(--c);background:rgba(0,255,231,.06)}
+
+/* THREAT CARDS */
+.threat-grid{display:flex;flex-direction:column;gap:.8rem}
+.threat-card{background:rgba(1,7,13,.95);border:1px solid rgba(0,255,231,.1);padding:1.3rem 1.5rem;transition:border-color .25s,transform .25s,box-shadow .25s;cursor:none;position:relative;overflow:hidden;animation:fadein-ln .35s ease}
+.threat-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px}
+.threat-card.sev-critical::before{background:var(--r);box-shadow:0 0 8px var(--r)}
+.threat-card.sev-high::before{background:var(--a);box-shadow:0 0 8px var(--a)}
+.threat-card.sev-medium::before{background:var(--c);box-shadow:0 0 8px var(--c)}
+.threat-card.sev-low::before{background:var(--g);box-shadow:0 0 6px var(--g)}
+.threat-card:hover{border-color:rgba(0,255,231,.3);transform:translateX(4px);box-shadow:0 8px 30px rgba(0,0,0,.3),-4px 0 0 var(--c)}
+.tc-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:.7rem}
+.tc-left{}
+.tc-cve{font-family:var(--mono);font-size:.72rem;letter-spacing:1px;font-weight:700;margin-bottom:.3rem}
+.sev-critical .tc-cve{color:var(--r)}.sev-high .tc-cve{color:var(--a)}.sev-medium .tc-cve{color:var(--c)}.sev-low .tc-cve{color:var(--g)}
+.tc-title{font-size:.92rem;font-weight:400;color:rgba(184,234,244,.8);line-height:1.4}
+.tc-right{display:flex;flex-direction:column;align-items:flex-end;gap:.35rem;flex-shrink:0}
+.tc-score{font-family:var(--disp);font-size:1.6rem;font-weight:900;line-height:1}
+.sev-critical .tc-score{color:var(--r);text-shadow:0 0 15px var(--r)}
+.sev-high .tc-score{color:var(--a);text-shadow:0 0 15px var(--a)}
+.sev-medium .tc-score{color:var(--c);text-shadow:0 0 15px var(--c)}
+.tc-footer{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.tc-meta{font-family:var(--mono);font-size:.56rem;letter-spacing:1px;color:rgba(184,234,244,.28)}
+.exploit-pill{font-family:var(--mono);font-size:.52rem;letter-spacing:1px;padding:.18rem .6rem;border:1px solid}
+.ep-yes{color:var(--r);border-color:rgba(255,34,68,.35);background:rgba(255,34,68,.07)}
+.ep-no{color:rgba(184,234,244,.28);border-color:rgba(184,234,244,.1)}
+.epss-bar{flex:1;max-width:120px}
+.epss-track{height:3px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden;margin-bottom:.2rem}
+.epss-fill{height:100%;border-radius:2px;transition:width .8s ease}
+.epss-lbl{font-family:var(--mono);font-size:.52px;color:rgba(184,234,244,.28);font-size:.5rem}
+
+/* DETAIL DRAWER */
+.detail-drawer{position:fixed;right:0;top:0;bottom:0;width:480px;background:rgba(1,8,14,.98);border-left:1px solid var(--bb);z-index:5000;transform:translateX(100%);transition:transform .35s cubic-bezier(.2,1,.3,1);overflow-y:auto;padding-bottom:3rem}
+.detail-drawer.open{transform:translateX(0)}
+.dd-header{position:sticky;top:0;background:rgba(1,8,14,.97);border-bottom:1px solid var(--b);padding:1.2rem 1.5rem;display:flex;align-items:center;justify-content:space-between;z-index:1}
+.dd-close{background:transparent;border:none;color:rgba(184,234,244,.4);font-size:1.1rem;cursor:none;transition:color .2s}
+.dd-close:hover{color:var(--r)}
+.dd-body{padding:1.5rem}
+.dd-section{margin-bottom:1.5rem;padding-bottom:1.5rem;border-bottom:1px solid rgba(0,255,231,.08)}
+.dd-sec-ttl{font-family:var(--mono);font-size:.56rem;letter-spacing:3px;color:rgba(0,255,231,.4);margin-bottom:.9rem;text-transform:uppercase}
+.dd-row{display:flex;justify-content:space-between;padding:.35rem 0;border-bottom:1px solid rgba(0,255,231,.05);font-family:var(--mono);font-size:.62rem}
+.dd-k{color:rgba(184,234,244,.32)}.dd-v{color:rgba(184,234,244,.75);text-align:right;max-width:60%}
+.cvss-vec{font-family:var(--mono);font-size:.58rem;color:rgba(0,255,231,.5);background:rgba(0,255,231,.04);border:1px solid rgba(0,255,231,.12);padding:.6rem;line-height:1.8;word-break:break-all}
+.affected-row{display:flex;align-items:center;gap:.6rem;padding:.3rem 0;font-family:var(--mono);font-size:.6rem;color:rgba(184,234,244,.55)}
+
+@keyframes fadein-ln{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(max-width:1100px){.threat-layout{grid-template-columns:1fr;padding:1.5rem}}
+@media(max-width:768px){.threat-stats{grid-template-columns:1fr 1fr}.page-header{padding:2rem 1.5rem 0}.threat-layout{padding:1.5rem 1rem}}
+</style>
+</head>
+<body>
+<div id="cur"></div><div id="cur-r"></div>
+<canvas class="bg" id="cv-matrix"></canvas>
+<canvas class="bg" id="cv-part"></canvas>
+<div id="vignette"></div>
+<div id="scan-beam"></div>
+
+<nav class="nav">
+  <a href="/" class="nav-logo"><div class="nav-logo-hex"><svg viewBox="0 0 34 34" fill="none"><polygon points="17,2 30,9.5 30,24.5 17,32 4,24.5 4,9.5" stroke="#00ffe7" stroke-width="1.2" fill="rgba(0,255,231,.07)"/><circle cx="17" cy="17" r="4" fill="#00ffe7" opacity=".95"/></svg></div><span class="nav-wordmark">NPSVAS</span></a>
+  <ul class="nav-links"><li><a href="/">HOME</a></li><li><a href="/scanner">SCANNER</a></li><li><a href="/threats" class="active">THREATS</a></li><li><a href="/dashboard">DASHBOARD</a></li></ul>
+  <div class="nav-r"><div class="nav-dot hide-md db-orb-wrap db-demo"><div class="db-orb-dot"></div><span class="db-label">DEMO MODE</span></div><button class="btn-nav" id="nav-login-btn" onclick="window.location='/'">SIGN IN</button><button class="btn-nav hidden" id="nav-user-btn" onclick="window.location='/dashboard'"></button><button class="btn-nav hidden" id="nav-logout-btn" onclick="logoutUser()">LOGOUT</button></div>
+</nav>
+
+<main>
+<div class="page-header rv">
+  <div class="eyebrow" style="margin-bottom:.5rem"><div class="pulse r"></div>ACADEMIC CYBER THREAT INTEL</div>
+  <div class="ph-title">Academic <em>Vulnerability</em> Database</div>
+  <div class="ph-sub">CVE DATA STREAM · EPSS SCORING · EXPLOIT MONITORING · ACADEMIC VULNERABILITY ANALYSIS</div>
+</div>
+
+<div class="threat-stats rv d2">
+  <div class="ts-cell"><span class="ts-n text-c" data-count="200847" data-compact="true" data-suf="">0</span><span class="ts-l">Total CVEs</span></div>
+  <div class="ts-cell"><span class="ts-n" style="color:var(--r)" data-count="12" data-suf="">0</span><span class="ts-l">Critical Today</span></div>
+  <div class="ts-cell"><span class="ts-n text-a" data-count="47" data-suf="">0</span><span class="ts-l">New (24h)</span></div>
+  <div class="ts-cell"><span class="ts-n text-r" data-count="2847" data-suf="">0</span><span class="ts-l">Active Exploits</span></div>
+  <div class="ts-cell"><span class="ts-n text-c" data-count="99.3" data-dec="1" data-suf="%">0</span><span class="ts-l">Detection Rate</span></div>
+</div>
+
+<div class="threat-layout">
+  <!-- FILTERS -->
+  <div class="filter-panel rv d2">
+    <div class="fp-hdr">// FILTERS</div>
+    <div class="fp-body">
+      <div class="filter-group">
+        <div class="fg-ttl">SEVERITY</div>
+        <button class="filter-btn on" data-filter="severity" data-val="all" onclick="setFilter(this,'severity','all')">ALL SEVERITIES <span class="filter-count" id="fc-all">12</span></button>
+        <button class="filter-btn" data-filter="severity" data-val="critical" onclick="setFilter(this,'severity','critical')">CRITICAL <span class="filter-count" style="color:var(--r)" id="fc-critical">0</span></button>
+        <button class="filter-btn" data-filter="severity" data-val="high" onclick="setFilter(this,'severity','high')">HIGH <span class="filter-count" style="color:var(--a)" id="fc-high">0</span></button>
+        <button class="filter-btn" data-filter="severity" data-val="medium" onclick="setFilter(this,'severity','medium')">MEDIUM <span class="filter-count" style="color:var(--c)" id="fc-medium">0</span></button>
+        <button class="filter-btn" data-filter="severity" data-val="low" onclick="setFilter(this,'severity','low')">LOW <span class="filter-count" style="color:var(--g)" id="fc-low">0</span></button>
+      </div>
+      <div class="filter-group">
+        <div class="fg-ttl">EXPLOIT STATUS</div>
+        <button class="filter-btn on" data-filter="exploit" data-val="all" onclick="setFilter(this,'exploit','all')">ALL STATUS</button>
+        <button class="filter-btn" data-filter="exploit" data-val="true" onclick="setFilter(this,'exploit','true')">EXPLOIT AVAILABLE <span class="filter-count" style="color:var(--r)" id="fc-exploit">0</span></button>
+        <button class="filter-btn" data-filter="exploit" data-val="false" onclick="setFilter(this,'exploit','false')">NO PUBLIC EXPLOIT</button>
+      </div>
+      <div class="filter-group">
+        <div class="fg-ttl">CVSS SCORE</div>
+        <button class="filter-btn on" data-filter="cvss" data-val="all" onclick="setFilter(this,'cvss','all')">ALL SCORES</button>
+        <button class="filter-btn" data-filter="cvss" data-val="9" onclick="setFilter(this,'cvss','9')">9.0 – 10.0 (CRITICAL)</button>
+        <button class="filter-btn" data-filter="cvss" data-val="7" onclick="setFilter(this,'cvss','7')">7.0 – 8.9 (HIGH)</button>
+        <button class="filter-btn" data-filter="cvss" data-val="4" onclick="setFilter(this,'cvss','4')">4.0 – 6.9 (MEDIUM)</button>
+      </div>
+      <button class="btn btn-secondary btn-sm w-full" onclick="resetFilters()" style="margin-top:.5rem;font-size:.6rem">RESET ALL FILTERS</button>
+    </div>
+  </div>
+
+  <!-- FEED -->
+  <div class="feed-area rv d3">
+    <div class="feed-toolbar">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="text" class="search-input" id="search-input" placeholder="Search CVE ID, title, product..." oninput="filterThreats()"/>
+      </div>
+      <div class="sort-wrap">
+        <button class="sort-btn on" data-sort="cvss" onclick="setSort(this,'cvss')">CVSS ↓</button>
+        <button class="sort-btn" data-sort="epss" onclick="setSort(this,'epss')">EPSS ↓</button>
+        <button class="sort-btn" data-sort="date" onclick="setSort(this,'date')">NEWEST</button>
+        <button class="sort-btn" data-sort="id" onclick="setSort(this,'id')">CVE ID</button>
+      </div>
+    </div>
+    <div style="font-family:var(--mono);font-size:.56rem;letter-spacing:1.5px;color:rgba(184,234,244,.28);margin-bottom:.8rem">
+      SHOWING <span id="count-label">0</span> VULNERABILITIES · ACADEMIC DATASTREAM
+    </div>
+    <div class="threat-grid" id="threat-grid">
+      <div class="loader"><div class="loader-ring"></div><div class="loader-txt">LOADING VULNERABILITY DATABASE...</div></div>
+    </div>
+  </div>
+</div>
+</main>
+
+<!-- DETAIL DRAWER -->
+<div class="detail-drawer" id="detail-drawer">
+  <div class="dd-header">
+    <div>
+      <div style="font-family:var(--mono);font-size:.58rem;letter-spacing:3px;color:rgba(0,255,231,.4);margin-bottom:.2rem">// VULNERABILITY DETAIL</div>
+      <div id="dd-cve-id" style="font-family:var(--mono);font-size:.85rem;color:var(--c);letter-spacing:1px"></div>
+    </div>
+    <button class="dd-close" onclick="closeDrawer()">✕</button>
+  </div>
+  <div class="dd-body" id="dd-body"></div>
+</div>
+<div id="drawer-overlay" style="position:fixed;inset:0;z-index:4999;background:rgba(0,0,0,.4);display:none" onclick="closeDrawer()"></div>
+
+<div class="ticker-bar"><div class="ticker-tag"><div class="pulse r"></div>ACTIVE</div><div class="ticker-scroll"><div class="ticker-inner" id="ticker"></div></div></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/aegis-core.js"></script>
+<script>
+initMatrix('cv-matrix');
+initParticles('cv-part');
+initScanBeam('scan-beam');
+buildTicker('ticker', ['CVE-2024-38063 CRITICAL — WINDOWS TCP/IP RCE','OPENSSH REGRESSION RCE ACTIVELY EXPLOITED','PHP CGI INJECTION — 9.8 CVSS — PATCH NOW','THREAT ACTOR ACTIVITY TARGETING ACADEMIC NETWORKS','47 NEW SIGNATURES LOADED TODAY']);
+
+let allThreats = [];
+let activeFilters = { severity: 'all', exploit: 'all', cvss: 'all' };
+let activeSort = 'cvss';
+
+/* LOAD */
+async function loadThreats() {
+  try {
+    const r = await API.get('/threats?limit=100');
+    allThreats = r.threats || [];
+    updateFilterCounts();
+    filterThreats();
+  } catch(e) {
+    document.getElementById('threat-grid').innerHTML = '<div style="font-family:var(--mono);font-size:.62rem;color:rgba(184,234,244,.25);text-align:center;padding:3rem;letter-spacing:2px">COULD NOT LOAD VULNERABILITY DATA</div>';
+  }
+}
+
+function updateFilterCounts() {
+  document.getElementById('fc-all').textContent = allThreats.length;
+  document.getElementById('fc-critical').textContent = allThreats.filter(t=>t.severity==='critical').length;
+  document.getElementById('fc-high').textContent = allThreats.filter(t=>t.severity==='high').length;
+  document.getElementById('fc-medium').textContent = allThreats.filter(t=>t.severity==='medium').length;
+  document.getElementById('fc-low').textContent = allThreats.filter(t=>t.severity==='low').length;
+  document.getElementById('fc-exploit').textContent = allThreats.filter(t=>t.exploitAvailable).length;
+}
+
+function filterThreats() {
+  let list = [...allThreats];
+  const q = document.getElementById('search-input').value.toLowerCase();
+  if (q) list = list.filter(t => t.cveId?.toLowerCase().includes(q) || t.title?.toLowerCase().includes(q));
+  if (activeFilters.severity !== 'all') list = list.filter(t => t.severity === activeFilters.severity);
+  if (activeFilters.exploit !== 'all') list = list.filter(t => String(t.exploitAvailable) === activeFilters.exploit);
+  if (activeFilters.cvss !== 'all') {
+    const min = parseFloat(activeFilters.cvss);
+    const max = min >= 9 ? 10 : min >= 7 ? 8.9 : 6.9;
+    list = list.filter(t => (t.cvss||0) >= min && (t.cvss||0) <= max);
+  }
+  // Sort
+  list.sort((a,b) => {
+    if (activeSort === 'cvss') return (b.cvss||0) - (a.cvss||0);
+    if (activeSort === 'epss') return (b.epssScore||0) - (a.epssScore||0);
+    if (activeSort === 'date') return new Date(b.publishedDate||0) - new Date(a.publishedDate||0);
+    if (activeSort === 'id') return a.cveId?.localeCompare(b.cveId||'');
+    return 0;
+  });
+  document.getElementById('count-label').textContent = list.length;
+  renderThreats(list);
+}
+
+function renderThreats(list) {
+  const grid = document.getElementById('threat-grid');
+  if (!list.length) { grid.innerHTML = '<div style="font-family:var(--mono);font-size:.62rem;color:rgba(184,234,244,.25);text-align:center;padding:3rem;letter-spacing:2px">NO THREATS MATCH FILTERS</div>'; return; }
+  grid.innerHTML = list.map(t => {
+    const epss = t.epssScore || 0;
+    const epssColor = epss > .8 ? 'var(--r)' : epss > .5 ? 'var(--a)' : 'var(--c)';
+    const pub = t.publishedDate ? new Date(t.publishedDate).toLocaleDateString() : 'N/A';
+    return `<div class="threat-card sev-${t.severity}" onclick="openDrawer(${JSON.stringify(t).replace(/"/g,'&quot;')})">
+      <div class="tc-header">
+        <div class="tc-left">
+          <div class="tc-cve">${t.cveId}</div>
+          <div class="tc-title">${t.title}</div>
+        </div>
+        <div class="tc-right">
+          <span class="tc-score">${t.cvss||'N/A'}</span>
+          <span class="badge badge-${t.severity==='critical'?'c':t.severity==='high'?'h':t.severity==='medium'?'m':'l'}">${(t.severity||'').toUpperCase()}</span>
+        </div>
+      </div>
+      <div class="tc-footer">
+        <span class="exploit-pill ${t.exploitAvailable?'ep-yes':'ep-no'}">${t.exploitAvailable?'⚡ EXPLOIT AVAILABLE':'NO EXPLOIT'}</span>
+        <span class="badge badge-info" style="font-size:.52rem">${t.patchAvailable?'✓ PATCH':'NO PATCH'}</span>
+        <div class="epss-bar">
+          <div class="epss-track"><div class="epss-fill" style="width:${epss*100}%;background:${epssColor}"></div></div>
+          <div class="epss-lbl" style="font-family:var(--mono);font-size:.52rem;color:rgba(184,234,244,.28)">EPSS ${(epss*100).toFixed(1)}%</div>
+        </div>
+        <span class="tc-meta">${pub}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function setFilter(el, type, val) {
+  document.querySelectorAll(`[data-filter="${type}"]`).forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+  activeFilters[type] = val;
+  filterThreats();
+}
+function setSort(el, sort) {
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+  activeSort = sort;
+  filterThreats();
+}
+function resetFilters() {
+  activeFilters = { severity:'all', exploit:'all', cvss:'all' };
+  activeSort = 'cvss';
+  document.getElementById('search-input').value = '';
+  document.querySelectorAll('.filter-btn[data-val="all"]').forEach(b=>b.classList.add('on'));
+  document.querySelectorAll('.filter-btn:not([data-val="all"])').forEach(b=>b.classList.remove('on'));
+  document.querySelectorAll('.sort-btn').forEach(b=>b.classList.remove('on'));
+  document.querySelector('[data-sort="cvss"]').classList.add('on');
+  filterThreats();
+}
+
+/* DETAIL DRAWER */
+function openDrawer(threat) {
+  if (typeof threat === 'string') threat = JSON.parse(threat);
+  document.getElementById('dd-cve-id').textContent = threat.cveId;
+  document.getElementById('drawer-overlay').style.display = 'block';
+  const sevColor = {critical:'var(--r)',high:'var(--a)',medium:'var(--c)',low:'var(--g)'}[threat.severity]||'var(--c)';
+  const pub = threat.publishedDate ? new Date(threat.publishedDate).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'}) : 'N/A';
+  document.getElementById('dd-body').innerHTML = `
+    <div style="margin-bottom:1.5rem;padding-bottom:1.5rem;border-bottom:1px solid rgba(0,255,231,.08)">
+      <div style="font-family:var(--sync);font-size:2.5rem;font-weight:700;color:${sevColor};text-shadow:0 0 20px ${sevColor};line-height:1;margin-bottom:.5rem">${threat.cvss||'N/A'}</div>
+      <div style="font-size:.95rem;color:rgba(184,234,244,.8);line-height:1.5;margin-bottom:.8rem">${threat.title}</div>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+        <span class="badge badge-${threat.severity==='critical'?'c':threat.severity==='high'?'h':threat.severity==='medium'?'m':'l'}">${(threat.severity||'').toUpperCase()}</span>
+        <span class="exploit-pill ${threat.exploitAvailable?'ep-yes':'ep-no'}">${threat.exploitAvailable?'⚡ EXPLOIT AVAILABLE':'NO PUBLIC EXPLOIT'}</span>
+        ${threat.patchAvailable?'<span class="badge badge-l">✓ PATCH AVAILABLE</span>':'<span class="badge badge-info">NO PATCH</span>'}
+      </div>
+    </div>
+    <div class="dd-section">
+      <div class="dd-sec-ttl">CVE DETAILS</div>
+      <div class="dd-row"><span class="dd-k">CVE ID</span><span class="dd-v">${threat.cveId}</span></div>
+      <div class="dd-row"><span class="dd-k">CVSS Score</span><span class="dd-v" style="color:${sevColor};font-weight:700">${threat.cvss||'N/A'}</span></div>
+      <div class="dd-row"><span class="dd-k">Severity</span><span class="dd-v" style="color:${sevColor}">${(threat.severity||'').toUpperCase()}</span></div>
+      <div class="dd-row"><span class="dd-k">Published</span><span class="dd-v">${pub}</span></div>
+      <div class="dd-row"><span class="dd-k">EPSS Score</span><span class="dd-v">${threat.epssScore?(threat.epssScore*100).toFixed(2)+'%':'N/A'}</span></div>
+      <div class="dd-row"><span class="dd-k">EPSS Percentile</span><span class="dd-v">${threat.epssPercentile?(threat.epssPercentile*100).toFixed(1)+'th':'N/A'}</span></div>
+    </div>
+    <div class="dd-section">
+      <div class="dd-sec-ttl">ATTACK VECTOR ANALYSIS</div>
+      ${[['Attack Vector',threat.attackVector],['Attack Complexity',threat.attackComplexity],['Privileges Required',threat.privilegesRequired],['User Interaction',threat.userInteraction],['Scope',threat.scope],['Confidentiality',threat.confidentialityImpact],['Integrity',threat.integrityImpact],['Availability',threat.availabilityImpact]].filter(r=>r[1]).map(([k,v])=>`<div class="dd-row"><span class="dd-k">${k}</span><span class="dd-v">${v}</span></div>`).join('')}
+      ${!threat.attackVector?'<div style="font-family:var(--mono);font-size:.58rem;color:rgba(184,234,244,.2);letter-spacing:1px">VECTOR DATA UNAVAILABLE</div>':''}
+    </div>
+    <div class="dd-section">
+      <div class="dd-sec-ttl">EXPLOITATION STATUS</div>
+      <div style="display:flex;flex-direction:column;gap:.7rem">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:.6rem;background:${threat.exploitAvailable?'rgba(255,34,68,.06)':'rgba(0,255,231,.03)'};border:1px solid ${threat.exploitAvailable?'rgba(255,34,68,.2)':'rgba(0,255,231,.1)'}">
+          <span style="font-family:var(--mono);font-size:.6rem;color:rgba(184,234,244,.5)">Public Exploit</span>
+          <span class="exploit-pill ${threat.exploitAvailable?'ep-yes':'ep-no'}">${threat.exploitAvailable?'⚡ YES — WEAPONIZED':'NOT YET EXPLOITED'}</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:.6rem;background:rgba(0,255,231,.03);border:1px solid rgba(0,255,231,.1)">
+          <span style="font-family:var(--mono);font-size:.6rem;color:rgba(184,234,244,.5)">Patch Available</span>
+          <span class="${threat.patchAvailable?'exploit-pill ep-no':'exploit-pill'}" style="${threat.patchAvailable?'color:var(--g);border-color:rgba(0,255,136,.3)':'color:var(--r);border-color:rgba(255,34,68,.3)'}">${threat.patchAvailable?'✓ PATCH RELEASED':'⚠ NO PATCH YET'}</span>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:1.5rem;display:flex;gap:.8rem;flex-wrap:wrap">
+      <a href="/scanner" class="btn btn-primary clip-hex" style="font-size:.62rem;padding:.7rem 1.3rem"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><polygon points="2,1 11,6 2,11" fill="currentColor"/></svg>Scan for This CVE</a>
+      <button class="btn btn-secondary clip-hex" style="font-size:.6rem;padding:.7rem 1rem" onclick="toast('CVE copied to clipboard','success')">COPY CVE ID</button>
+    </div>`;
+  setTimeout(() => document.getElementById('detail-drawer').classList.add('open'), 10);
+}
+function closeDrawer() {
+  document.getElementById('detail-drawer').classList.remove('open');
+  document.getElementById('drawer-overlay').style.display = 'none';
+}
+
+/* LIVE THREAT UPDATES */
+WS.on('threat:live', d => {
+  if (d && d.cveId && !allThreats.find(t=>t.cveId===d.cveId)) {
+    allThreats.unshift({ cveId:d.cveId, title:d.title, cvss:d.cvss, severity:d.severity, exploitAvailable:d.exploitAvailable, publishedDate:new Date(), epssScore:Math.random()*.3+.5 });
+    updateFilterCounts();
+    filterThreats();
+  }
+});
+
+loadThreats();
+</script>
+</body>
+</html>

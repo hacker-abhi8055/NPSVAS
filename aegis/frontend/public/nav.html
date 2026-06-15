@@ -1,0 +1,29 @@
+<!-- Shared nav component — included in all pages via JS -->
+<nav class="nav" id="main-nav">
+  <a href="/" class="nav-logo">
+    <div class="nav-logo-hex">
+      <svg viewBox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="17,2 30,9.5 30,24.5 17,32 4,24.5 4,9.5" stroke="#00ffe7" stroke-width="1.2" fill="rgba(0,255,231,.07)"/>
+        <polygon points="17,7 25,11.5 25,22.5 17,27 9,22.5 9,11.5" stroke="#00ffe7" stroke-width=".6" stroke-opacity=".35" fill="none"/>
+        <circle cx="17" cy="17" r="4" fill="#00ffe7" opacity=".95"/>
+      </svg>
+    </div>
+    <span class="nav-wordmark">AEGIS<span>SEC</span></span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="/">HOME</a></li>
+    <li><a href="/scanner">SCANNER</a></li>
+    <li><a href="/threats">THREATS</a></li>
+    <li><a href="/dashboard">DASHBOARD</a></li>
+  </ul>
+  <div class="nav-r">
+    <div class="nav-dot hide-md"><div class="pulse r"></div>THREATS: <span id="nav-threat-count">2,847</span></div>
+    <div class="nav-dot hide-md db-orb-wrap db-demo">
+      <div class="db-orb-dot"></div>
+      <span class="db-label">DEMO MODE</span>
+    </div>
+    <button class="btn-nav" id="nav-login-btn" onclick="openAuthModal()">SIGN IN</button>
+    <button class="btn-nav hidden" id="nav-user-btn" onclick="window.location='/dashboard'"></button>
+    <button class="btn-nav hidden" id="nav-logout-btn" onclick="logoutUser()">LOGOUT</button>
+  </div>
+</nav>

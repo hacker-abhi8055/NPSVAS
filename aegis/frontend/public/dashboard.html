@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NPSVAS — Dashboard</title>
+<link rel="stylesheet" href="./css/aegis.css">
+<style>
+canvas.bg{position:fixed;inset:0;pointer-events:none}
+#cv-matrix{z-index:0}
+#vignette{position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse 120% 120% at 50% 0%,transparent 40%,rgba(1,8,14,.8) 100%)}
+main{position:relative;z-index:10;padding:var(--nav-h) 0 4rem}
+.dash-wrap{padding:2rem 3rem}
+
+/* TOPBAR */
+.dash-topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:2.5rem;flex-wrap:wrap;gap:1rem}
+.dash-title{font-family:var(--sync);font-size:1.8rem;font-weight:700;color:#fff}
+.dash-title em{font-style:normal;color:var(--c)}
+.dash-time{font-family:var(--mono);font-size:.62rem;letter-spacing:2px;color:rgba(0,255,231,.4);display:flex;align-items:center;gap:.7rem}
+.user-chip{display:flex;align-items:center;gap:.7rem;padding:.5rem 1rem;background:rgba(0,255,231,.05);border:1px solid var(--b)}
+.uc-avatar{width:32px;height:32px;border-radius:50%;background:rgba(0,255,231,.15);border:1px solid var(--c);display:flex;align-items:center;justify-content:center;font-family:var(--disp);font-size:.7rem;font-weight:700;color:var(--c)}
+.uc-info{}
+.uc-name{font-family:var(--mono);font-size:.62rem;color:#fff;letter-spacing:1px}
+.uc-plan{font-family:var(--mono);font-size:.54rem;color:rgba(0,255,231,.45);letter-spacing:1px}
+
+/* KPI GRID */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2rem;margin-bottom:1rem}
+.kpi{background:rgba(1,7,13,.95);border:1px solid var(--b);padding:1.5rem;position:relative;overflow:hidden;transition:border-color .3s,transform .3s}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--c),transparent);transform:scaleX(0);transition:transform .5s}
+.kpi:hover{border-color:rgba(0,255,231,.3);transform:translateY(-4px)}
+.kpi:hover::before{transform:scaleX(1)}
+.kpi-icon{font-size:1.4rem;margin-bottom:.8rem;display:block}
+.kpi-n{font-family:var(--disp);font-size:2rem;font-weight:900;display:block;line-height:1;margin-bottom:.3rem}
+.kpi-l{font-family:var(--mono);font-size:.56rem;letter-spacing:2px;color:rgba(184,234,244,.32);text-transform:uppercase;display:block}
+.kpi-delta{font-family:var(--mono);font-size:.56rem;margin-top:.5rem;display:block}
+.kpi-delta.up{color:var(--g)}.kpi-delta.down{color:var(--r)}
+.kpi.kpi-danger{border-color:rgba(255,34,68,.15)}
+.kpi.kpi-danger::before{background:linear-gradient(90deg,transparent,var(--r),transparent)}
+.admin-pill{font-family:var(--mono);font-size:.62rem;padding:.6rem 1rem;border:1px solid rgba(0,255,231,.18);background:rgba(0,255,231,.05);color:var(--c);border-radius:999px;letter-spacing:1px;text-transform:uppercase;display:inline-flex;align-items:center;gap:.5rem;box-shadow:0 0 20px rgba(0,255,231,.08)}
+.admin-badges-grid{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
+.admin-badge{font-family:var(--mono);font-size:.55rem;padding:.45rem .75rem;border:1px solid rgba(0,255,231,.12);background:rgba(0,255,231,.04);color:rgba(184,234,244,.85);border-radius:999px;letter-spacing:1px;text-transform:uppercase}
+.admin-badge strong{color:var(--c);font-weight:700}
+.admin-metric-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem}
+.admin-metric{background:rgba(1,7,13,.93);border:1px solid rgba(0,255,231,.1);padding:1.1rem 1.2rem;border-radius:.75rem;position:relative;overflow:hidden}
+.admin-metric::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--c),transparent);opacity:.35}
+.admin-metric span{display:block;font-family:var(--mono);font-size:.55rem;color:rgba(184,234,244,.45);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:.65rem}
+.admin-metric strong{display:block;font-family:var(--disp);font-size:1.75rem;color:#fff}
+.admin-metric small{font-family:var(--mono);font-size:.6rem;color:rgba(184,234,244,.38);letter-spacing:1px}
+.admin-metric.glow{box-shadow:0 0 18px rgba(0,255,231,.12);border-color:rgba(0,255,231,.2)}
+.admin-metric.glow strong{color:var(--c)}
+.admin-status-panel{display:flex;flex-wrap:wrap;gap:.9rem;margin-top:1rem}
+.admin-status-panel .admin-badge{font-size:.52rem;padding:.45rem .7rem;}
+
+/* MAIN GRID */
+.dash-grid{display:grid;grid-template-columns:2fr 1fr;gap:1.5rem;margin-bottom:1.5rem}
+.dash-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.5rem;margin-bottom:1.5rem}
+
+/* CHART PANEL */
+.chart-panel{background:rgba(1,7,13,.95);border:1px solid var(--b);position:relative;overflow:hidden}
+.chart-panel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--c),transparent);opacity:.5}
+.cp-header{display:flex;align-items:center;justify-content:space-between;padding:.9rem 1.3rem;border-bottom:1px solid var(--b)}
+.cp-title{font-family:var(--mono);font-size:.6rem;letter-spacing:3px;color:var(--c)}
+.cp-body{padding:1.2rem}
+.chart-canvas-wrap{position:relative}
+canvas.chart{display:block;width:100%!important}
+
+/* ACTIVITY FEED */
+.activity-feed{}
+.af-item{display:flex;gap:.8rem;padding:.75rem 0;border-bottom:1px solid rgba(0,255,231,.06);animation:fadein-ln .3s ease}
+@keyframes fadein-ln{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.af-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.af-content{flex:1;min-width:0}
+.af-action{font-family:var(--mono);font-size:.62rem;color:rgba(184,234,244,.7)}
+.af-meta{font-family:var(--mono);font-size:.54rem;color:rgba(184,234,244,.28);margin-top:.15rem}
+.af-badge{flex-shrink:0}
+
+/* SCAN HISTORY TABLE */
+.scan-table{width:100%;border-collapse:collapse}
+.scan-table th{font-family:var(--mono);font-size:.54px;font-size:.54rem;letter-spacing:2px;color:rgba(0,255,231,.3);text-align:left;padding:.5rem .8rem;border-bottom:1px solid rgba(0,255,231,.1);font-weight:400;text-transform:uppercase}
+.scan-table td{font-family:var(--mono);font-size:.62rem;padding:.6rem .8rem;border-bottom:1px solid rgba(255,255,255,.03);vertical-align:middle;color:rgba(184,234,244,.65)}
+.scan-table tr:hover td{background:rgba(0,255,231,.02)}
+.scan-table tr.new-scan{animation:fadein-ln .4s ease}
+
+/* DB ANIMATION PANEL */
+.db-anim-panel{background:rgba(1,7,13,.97);border:1px solid var(--bb);padding:1.5rem;position:relative;overflow:hidden}
+.db-anim-panel::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--c),var(--v),transparent);animation:border-shift 3s linear infinite}
+@keyframes border-shift{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+.db-nodes{display:flex;align-items:center;justify-content:space-between;padding:1.5rem 0;position:relative}
+.db-nodes::before{content:'';position:absolute;left:60px;right:60px;top:50%;height:1px;background:linear-gradient(90deg,var(--c),var(--v),var(--c));background-size:200%;animation:border-shift 2s linear infinite}
+.db-node{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.2rem;position:relative;z-index:1;border:2px solid}
+.db-node.app{border-color:var(--c);background:rgba(0,255,231,.1);box-shadow:0 0 15px rgba(0,255,231,.2)}
+.db-node.mem{border-color:var(--v);background:rgba(123,47,255,.1);box-shadow:0 0 15px rgba(123,47,255,.2)}
+.db-node.ws{border-color:var(--a);background:rgba(255,180,0,.1);box-shadow:0 0 15px rgba(255,180,0,.2)}
+.db-packet{position:absolute;width:8px;height:8px;border-radius:50%;top:50%;transform:translateY(-50%);animation:packet-move 1.5s ease-in-out infinite}
+@keyframes packet-move{0%{left:60px;opacity:0}20%{opacity:1}80%{opacity:1}100%{right:60px;left:calc(100% - 70px);opacity:0}}
+.db-status-rows{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:1rem}
+.db-stat-row{display:flex;justify-content:space-between;align-items:center;padding:.4rem .6rem;background:rgba(0,255,231,.03);border:1px solid rgba(0,255,231,.1);font-family:var(--mono);font-size:.58rem}
+.db-stat-k{color:rgba(184,234,244,.35)}.db-stat-v{color:var(--c)}
+
+/* THREAT SEVERITY CHART */
+.sev-bars{display:flex;flex-direction:column;gap:.8rem;padding:.5rem 0}
+.sev-bar-row{display:flex;align-items:center;gap:.8rem}
+.sb-label{font-family:var(--mono);font-size:.58rem;letter-spacing:1px;color:rgba(184,234,244,.45);width:60px;flex-shrink:0;text-transform:uppercase}
+.sb-bar-track{flex:1;height:8px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden;position:relative}
+.sb-bar-fill{height:100%;border-radius:4px;animation:fill-bar .9s ease-out forwards;position:relative}
+.sb-bar-fill::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.2));animation:shimmer 2s linear infinite}
+@keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.sb-count{font-family:var(--disp);font-size:.7rem;font-weight:700;width:30px;text-align:right;flex-shrink:0}
+
+/* MINI RADAR */
+.mini-radar{display:flex;justify-content:center;padding:.5rem 0}
+
+/* SYSTEM HEALTH */
+.health-grid{display:grid;grid-template-columns:1fr;gap:.6rem}
+.health-row{display:flex;align-items:center;justify-content:space-between;padding:.6rem .8rem;background:rgba(0,255,231,.03);border:1px solid rgba(0,255,231,.08);font-family:var(--mono);font-size:.6rem;position:relative;overflow:hidden}
+.health-row::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px}
+.health-row.ok::before{background:var(--g);box-shadow:0 0 6px var(--g)}
+.health-row.warn::before{background:var(--a);box-shadow:0 0 6px var(--a)}
+.health-row.err::before{background:var(--r);box-shadow:0 0 6px var(--r)}
+.hr-name{color:rgba(184,234,244,.55)}.hr-val{color:var(--c);font-weight:700}.hr-status{font-size:.52rem;letter-spacing:1.5px}
+.hr-status.ok{color:var(--g)}.hr-status.warn{color:var(--a)}.hr-status.err{color:var(--r)}
+
+/* USER MANAGEMENT */
+.user-mgmt-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem}
+.user-stat{background:rgba(1,7,13,.93);border:1px solid rgba(0,255,231,.1);padding:1rem;text-align:center;border-radius:.5rem;position:relative;overflow:hidden}
+.user-stat::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--c),transparent);opacity:.3}
+.user-stat-label{display:block;font-family:var(--mono);font-size:.54rem;color:rgba(184,234,244,.45);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:.5rem}
+.user-stat-value{display:block;font-family:var(--disp);font-size:1.6rem;color:#fff;font-weight:900}
+.user-table{width:100%;border-collapse:collapse;margin-bottom:1rem}
+.user-table th{font-family:var(--mono);font-size:.54rem;letter-spacing:2px;color:rgba(0,255,231,.3);text-align:left;padding:.6rem .8rem;border-bottom:1px solid rgba(0,255,231,.12);font-weight:400;text-transform:uppercase}
+.user-table td{font-family:var(--mono);font-size:.62rem;padding:.65rem .8rem;border-bottom:1px solid rgba(255,255,255,.03);vertical-align:middle;color:rgba(184,234,244,.65)}
+.user-table tr:hover td{background:rgba(0,255,231,.015)}
+.user-badge{display:inline-block;padding:.35rem .6rem;border-radius:999px;font-size:.52rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;border:1px solid}
+.user-badge.admin{background:rgba(255,34,68,.08);color:var(--r);border-color:rgba(255,34,68,.2)}
+.user-badge.analyst{background:rgba(0,255,231,.08);color:var(--c);border-color:rgba(0,255,231,.2)}
+.user-badge.student{background:rgba(255,180,0,.08);color:var(--a);border-color:rgba(255,180,0,.2)}
+.user-badge.active{background:rgba(0,255,136,.08);color:var(--g);border-color:rgba(0,255,136,.2)}
+.user-badge.inactive{background:rgba(128,128,128,.08);color:#888;border-color:rgba(128,128,128,.2)}
+.user-actions{display:flex;gap:.5rem}
+.user-btn{padding:.4rem .6rem;font-family:var(--mono);font-size:.54rem;border:1px solid rgba(0,255,231,.15);background:rgba(0,255,231,.05);color:rgba(0,255,231,.8);cursor:pointer;letter-spacing:.5px;border-radius:.25rem;transition:all .2s;text-transform:uppercase}
+.user-btn:hover{background:rgba(0,255,231,.12);border-color:rgba(0,255,231,.3);color:var(--c)}
+.user-btn.remove{border-color:rgba(255,34,68,.2);background:rgba(255,34,68,.05);color:rgba(255,34,68,.8)}
+.user-btn.remove:hover{background:rgba(255,34,68,.12);border-color:rgba(255,34,68,.3);color:var(--r)}
+.activity-log-item{display:flex;gap:.8rem;padding:.75rem 0;border-bottom:1px solid rgba(0,255,231,.05);font-family:var(--mono);font-size:.6rem}
+.activity-time{color:rgba(184,234,244,.35);flex-shrink:0;width:120px}
+.activity-text{color:rgba(184,234,244,.65);flex:1}
+.activity-type{color:var(--a);font-weight:700}
+.confirm-dialog{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:9999}
+.confirm-dialog.show{display:flex}
+.confirm-box{background:rgba(1,7,13,.97);border:2px solid var(--r);padding:2rem;max-width:400px;border-radius:.75rem;text-align:center}
+.confirm-box h3{font-family:var(--mono);font-size:1rem;color:var(--r);margin-bottom:1rem;letter-spacing:1px}
+.confirm-box p{font-family:var(--mono);font-size:.7rem;color:rgba(184,234,244,.7);margin-bottom:1.5rem;line-height:1.5}
+.confirm-buttons{display:flex;gap:1rem;justify-content:center}
+.confirm-btn{padding:.6rem 1.2rem;font-family:var(--mono);font-size:.62rem;border:1px solid;cursor:pointer;letter-spacing:1px;border-radius:.25rem;text-transform:uppercase;transition:all .2s;font-weight:700}
+.confirm-btn.confirm{background:var(--r);color:#fff;border-color:var(--r)}
+.confirm-btn.confirm:hover{box-shadow:0 0 15px rgba(255,34,68,.5)}
+.confirm-btn.cancel{background:transparent;color:rgba(184,234,244,.8);border-color:rgba(184,234,244,.3)}
+.confirm-btn.cancel:hover{border-color:rgba(184,234,244,.6);color:#fff}
+
+@keyframes blink { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
+
+@media(max-width:1200px){.kpi-grid{grid-template-columns:1fr 1fr}.dash-grid{grid-template-columns:1fr}.dash-grid-3{grid-template-columns:1fr 1fr}}
+@media(max-width:768px){.dash-wrap{padding:1.5rem 1rem}.kpi-grid{grid-template-columns:1fr 1fr}.dash-grid-3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="cur"></div><div id="cur-r"></div>
+<canvas class="bg" id="cv-matrix"></canvas>
+<div id="vignette"></div>
+
+<nav class="nav">
+  <a href="/" class="nav-logo"><div class="nav-logo-hex"><svg viewBox="0 0 34 34" fill="none"><polygon points="17,2 30,9.5 30,24.5 17,32 4,24.5 4,9.5" stroke="#00ffe7" stroke-width="1.2" fill="rgba(0,255,231,.07)"/><circle cx="17" cy="17" r="4" fill="#00ffe7" opacity=".95"/></svg></div><span class="nav-wordmark">NPSVAS</span></a>
+  <ul class="nav-links"><li><a href="/">HOME</a></li><li><a href="./scanner.html"SCANNER</a></li><li><a href="./threats.html"THREATS</a></li><li><a href="./dashboard.html" class="active">DASHBOARD</a></li></ul>
+  <div class="nav-r"><div class="nav-dot hide-md db-orb-wrap db-demo"><div class="db-orb-dot"></div><span class="db-label">DEMO MODE</span></div><button class="btn-nav" id="nav-login-btn" onclick="window.location='/'">SIGN IN</button><button class="btn-nav hidden" id="nav-user-btn" onclick="window.location='/dashboard'"></button><button class="btn-nav hidden" id="nav-logout-btn" onclick="logoutUser()">LOGOUT</button></div>
+</nav>
+
+<main>
+<div class="dash-wrap">
+  <!-- TOP BAR -->
+  <div class="dash-topbar" style="background:linear-gradient(135deg, rgba(1,7,13,.98), rgba(0,255,231,.03));">
+    <div>
+      <div class="eyebrow" style="margin-bottom:.4rem"><div class="pulse c"></div>SECURITY OPERATIONS CENTER</div>
+      <div class="dash-title">Security Operations <em>Dashboard</em></div>
+      <div class="dash-subtitle" style="font-family:var(--mono);font-size:.7rem;color:rgba(0,255,231,.7);margin-top:.4rem;letter-spacing:1px;text-transform:uppercase">Real-time user scan intelligence and vulnerability monitoring interface</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap">
+      <div class="dash-time"><div class="pulse c"></div><span id="live-time"></span></div>
+      <div class="user-chip" id="user-chip">
+        <div class="uc-avatar" id="uc-avatar">?</div>
+        <div class="uc-info"><div class="uc-name" id="uc-name">LOADING...</div><div class="uc-plan" id="uc-plan">ADMIN ACCESS</div></div>
+      </div>
+      <button class="btn-nav" onclick="window.location='/scanner'">NEW SCAN</button>
+    </div>
+    <div class="admin-status-panel">
+      <div class="admin-pill"><div class="pulse g" style="width:6px;height:6px"></div>ADMIN MODE ACTIVE</div>
+      <div class="admin-badge">ROOT ACCESS</div>
+      <div class="admin-badge">THREAT INTEL ACTIVE</div>
+      <div class="admin-badge">LIVE MONITORING</div>
+      <div class="admin-badge">SECURE SESSION</div>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid rv">
+    <div class="kpi"><span class="kpi-icon">🛡</span><span class="kpi-n text-c" id="kpi-scans" data-count="0">0</span><span class="kpi-l">Total Scans</span><span class="kpi-delta up" id="kpi-scans-d">scans completed</span></div>
+    <div class="kpi"><span class="kpi-icon">⚠</span><span class="kpi-n text-c" id="kpi-threats" data-count="0">0</span><span class="kpi-l">Threat Alerts Reviewed</span><span class="kpi-delta up">findings reviewed</span></div>
+    <div class="kpi"><span class="kpi-icon">🎯</span><span class="kpi-n text-a" id="kpi-vulns" data-count="0">0</span><span class="kpi-l">Vulnerabilities Identified</span><span class="kpi-delta down" id="kpi-crit-d">total vulnerabilities</span></div>
+    <div class="kpi"><span class="kpi-icon">⚡</span><span class="kpi-n text-c" id="kpi-response">0s</span><span class="kpi-l">Avg Response Time</span><span class="kpi-delta up">average scan time</span></div>
+  </div>
+  <div class="admin-metric-grid">
+    <div class="admin-metric glow"><span>Active Hosts</span><strong id="metric-hosts">128</strong><small>Monitored endpoints</small></div>
+    <div class="admin-metric"><span>Critical Alerts</span><strong id="metric-alerts">7</strong><small>Urgent findings in queue</small></div>
+    <div class="admin-metric"><span>Threat Feed Status</span><strong id="metric-feed">ACTIVE</strong><small>Live intelligence pipeline</small></div>
+    <div class="admin-metric"><span>CVE Sync Status</span><strong id="metric-cve">SYNCED</strong><small>Database current</small></div>
+  </div>
+
+  <!-- ROW 1 -->
+  <div class="dash-grid rv d2">
+    <!-- SCAN ACTIVITY CHART -->
+    <div class="chart-panel">
+      <div class="cp-header"><span class="cp-title">// ACADEMIC SCAN ACTIVITY — LAST 24H</span><span class="badge badge-info" style="font-size:.52rem" id="ws-connected-badge"><div class="pulse c" style="width:5px;height:5px;display:inline-block"></div> USER SESSION ACTIVE</span></div>
+      <div class="cp-body">
+        <canvas class="chart" id="activity-chart" height="180"></canvas>
+      </div>
+    </div>
+    <!-- ACADEMIC ACTIVITY FEED -->
+    <div class="chart-panel">
+      <div class="cp-header"><span class="cp-title">// LIVE SECURITY EVENT FEED</span><div class="pulse r" style="width:6px;height:6px"></div></div>
+      <div class="cp-body" style="padding:.8rem 1.2rem">
+        <div id="activity-feed" class="activity-feed" style="max-height:220px;overflow:hidden">
+          <div class="af-item">
+            <div class="af-dot" style="background: var(--g);"></div>
+            <div class="af-content">
+              <div class="af-action">[14:55:12] User authentication successful</div>
+            </div>
+          </div>
+          <div class="af-item">
+            <div class="af-dot" style="background: var(--c);"></div>
+            <div class="af-content">
+              <div class="af-action">[14:55:30] WebSocket secure channel active</div>
+            </div>
+          </div>
+          <div class="af-item">
+            <div class="af-dot" style="background: var(--a);"></div>
+            <div class="af-content">
+              <div class="af-action">[14:56:02] CVE intelligence synchronized</div>
+            </div>
+          </div>
+          <div class="af-item">
+            <div class="af-dot" style="background: var(--g);"></div>
+            <div class="af-content">
+              <div class="af-action">[14:56:40] Threat engine heartbeat normal</div>
+            </div>
+          </div>
+          <div class="af-item">
+            <div class="af-dot" style="background: var(--v);"></div>
+            <div class="af-content">
+              <div class="af-action">[14:57:10] Previous scan report archived</div>
+            </div>
+          </div>
+          <div class="af-item">
+            <div class="af-dot" style="background: var(--c);"></div>
+            <div class="af-content">
+              <div class="af-action">[14:57:32] Analyst monitoring enabled</div>
+            </div>
+          </div>
+          <div class="af-item">
+            <div class="af-dot" style="background: transparent;"></div>
+            <div class="af-content">
+              <div class="af-action" style="animation: blink 1s infinite;">_</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2 -->
+  <div class="dash-grid-3 rv d3">
+    <!-- THREAT SEVERITY BREAKDOWN -->
+    <div class="chart-panel">
+      <div class="cp-header"><span class="cp-title">// THREAT SEVERITY</span></div>
+      <div class="cp-body">
+        <div class="sev-bars" id="sev-bars"></div>
+      </div>
+    </div>
+    <!-- RADAR -->
+    <div class="chart-panel">
+      <div class="cp-header"><span class="cp-title">// THREAT RADAR</span></div>
+      <div class="cp-body">
+        <div class="mini-radar"><canvas id="mini-radar" width="200" height="200"></canvas></div>
+      </div>
+    </div>
+    <!-- SYSTEM HEALTH -->
+    <div class="chart-panel">
+      <div class="cp-header"><span class="cp-title">// SYSTEM HEALTH</span></div>
+      <div class="cp-body">
+        <div class="health-grid">
+          <div class="health-row ok">
+            <span class="hr-name">API Server</span>
+            <div style="display:flex;align-items:center;gap:.7rem"><span class="hr-val">ONLINE</span><span class="hr-status ok"><div class="pulse g" style="width:4px;height:4px;display:inline-block;margin-right:.3rem"></div>OK</span></div>
+          </div>
+          <div class="health-row ok">
+            <span class="hr-name">WebSocket</span>
+            <div style="display:flex;align-items:center;gap:.7rem"><span class="hr-val">ACTIVE</span><span class="hr-status ok"><div class="pulse c" style="width:4px;height:4px;display:inline-block;margin-right:.3rem"></div>OK</span></div>
+          </div>
+          <div class="health-row ok">
+            <span class="hr-name">CVE Database</span>
+            <div style="display:flex;align-items:center;gap:.7rem"><span class="hr-val">SYNCED</span><span class="hr-status ok"><div class="pulse g" style="width:4px;height:4px;display:inline-block;margin-right:.3rem"></div>OK</span></div>
+          </div>
+          <div class="health-row ok">
+            <span class="hr-name">Scan Engine</span>
+            <div style="display:flex;align-items:center;gap:.7rem"><span class="hr-val">READY</span><span class="hr-status ok"><div class="pulse c" style="width:4px;height:4px;display:inline-block;margin-right:.3rem"></div>OK</span></div>
+          </div>
+          <div class="health-row ok">
+            <span class="hr-name">Auth Service</span>
+            <div style="display:flex;align-items:center;gap:.7rem"><span class="hr-val">SECURE</span><span class="hr-status ok"><div class="pulse g" style="width:4px;height:4px;display:inline-block;margin-right:.3rem"></div>OK</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- USER SECURITY PROFILE -->
+  <div class="rv d-user-profile" style="margin-bottom:1.5rem">
+    <div class="chart-panel">
+      <div class="cp-header"><span class="cp-title">// USER SECURITY PROFILE</span></div>
+      <div class="cp-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;padding:1.5rem">
+          <div>
+            <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Registered Email:</strong> abhi@gmail.com</div>
+            <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Access Role:</strong> USER_ANALYST</div>
+            <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Last Login:</strong> Tue 05 May 2026 15:20 UTC</div>
+            <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Reports Generated:</strong> 3</div>
+          </div>
+          <div>
+            <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Last Scan Target:</strong> 10.123.227.56</div>
+            <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Last Risk Score:</strong> <span style="color:var(--r);text-shadow:0 0 5px var(--r)">CRITICAL</span></div>
+            <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Threat Feed Sync:</strong> <span style="color:var(--g);text-shadow:0 0 5px var(--g)">ACTIVE</span></div>
+            <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Session Status:</strong> <span style="color:var(--g);text-shadow:0 0 5px var(--g)">SECURE</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 4 — SCAN HISTORY -->
+  <!-- ROW 4 — SCAN HISTORY -->
+  <div class="chart-panel rv d5">
+    <div class="cp-header"><span class="cp-title">// RECENT SCAN HISTORY</span><a href="/scanner" class="btn btn-sm" style="font-size:.55rem;padding:.35rem .8rem;background:rgba(0,255,231,.06);border:1px solid var(--b);color:rgba(0,255,231,.5)">NEW SCAN →</a></div>
+    <div class="cp-body" style="padding:0">
+      <table class="scan-table">
+        <thead><tr><th>Scan ID</th><th>Target IP</th><th>Open Ports</th><th>Findings</th><th>Risk</th><th>Duration</th></tr></thead>
+        <tbody id="scan-history-tbody">
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ADMIN USER MANAGEMENT -->
+  <div class="chart-panel rv" style="margin-bottom:1.5rem">
+    <div class="cp-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap">
+      <span class="cp-title">// USER MANAGEMENT & CONTROL</span>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+        <div class="admin-badge">SYSTEM ADMIN</div>
+        <div class="admin-badge">ROOT ACCESS</div>
+        <div class="admin-badge">USER CONTROL ACTIVE</div>
+      </div>
+    </div>
+    <div class="cp-body">
+      <!-- Admin Stats -->
+      <div class="user-mgmt-stats">
+        <div class="user-stat">
+          <span class="user-stat-label">Total Registered</span>
+          <span class="user-stat-value" id="stat-total-users">0</span>
+        </div>
+        <div class="user-stat">
+          <span class="user-stat-label">Active Sessions</span>
+          <span class="user-stat-value" id="stat-active-sessions">0</span>
+        </div>
+        <div class="user-stat">
+          <span class="user-stat-label">Admin Accounts</span>
+          <span class="user-stat-value" id="stat-admin-count">0</span>
+        </div>
+        <div class="user-stat">
+          <span class="user-stat-label">Blocked Users</span>
+          <span class="user-stat-value" id="stat-blocked-users">0</span>
+        </div>
+      </div>
+
+      <!-- Users Table -->
+      <div style="margin-bottom:1.5rem;overflow-x:auto">
+        <table class="user-table">
+          <thead>
+            <tr>
+              <th>User ID</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Last Login</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-table-body">
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Activity Log -->
+      <div style="margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid rgba(0,255,231,.08)">
+        <div style="font-family:var(--mono);font-size:.6rem;letter-spacing:2px;color:var(--c);margin-bottom:1rem;text-transform:uppercase">// ADMIN ACTIVITY LOG</div>
+        <div id="activity-log-container" style="max-height:200px;overflow-y:auto">
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</main>
+
+<!-- Confirmation Dialog -->
+<div class="confirm-dialog" id="confirm-dialog">
+  <div class="confirm-box">
+    <h3 id="confirm-title">Confirm Action</h3>
+    <p id="confirm-message">Are you sure?</p>
+    <div class="confirm-buttons">
+      <button class="confirm-btn confirm" id="confirm-btn-yes" onclick="handleConfirmAction(true)">CONFIRM</button>
+      <button class="confirm-btn cancel" id="confirm-btn-no" onclick="handleConfirmAction(false)">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<div class="ticker-bar"><div class="ticker-tag"><div class="pulse r"></div>ACADEMIC FEED</div><div class="ticker-scroll"><div class="ticker-inner" id="ticker"></div></div></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/aegis-core.js"></script>
+<script src="/user-management.js"></script>
+<script>
+// Startup guard: Allow system_admin, admin, user, user_analyst; redirect invalid to index.html
+(function () {
+  try {
+    var role = (sessionStorage.getItem('userRole') || '').toLowerCase();
+    var isAdmin = role === 'system_admin' || role === 'admin';
+
+    // hide admin-only sections for normal users
+    if (!isAdmin) {
+
+      // user management section
+      document.querySelectorAll('.user-management-section')
+        .forEach(el => el.style.display = 'none');
+
+      // admin logs
+      document.querySelectorAll('.admin-log-section')
+        .forEach(el => el.style.display = 'none');
+
+      // admin badges
+      document.querySelectorAll('.admin-only')
+        .forEach(el => el.style.display = 'none');
+
+      // admin buttons
+      document.querySelectorAll('.remove-btn, .disable-btn')
+        .forEach(el => el.style.display = 'none');
+
+      console.log('USER MODE ENABLED');
+    }
+
+  } catch (e) {
+    console.error(e);
+  }
+})();
+</script>
+
+<script>
+// Hide admin-only sections for non-admin users + hard redirect
+(function(){
+  try {
+    var role = (sessionStorage.getItem('userRole') || '').toLowerCase();
+    var isAdmin = role === 'system_admin' || role === 'admin';
+    if (isAdmin) return;
+
+    console.warn('ACCESS DENIED: ADMIN PRIVILEGES REQUIRED');
+
+
+    document.querySelectorAll(
+      '.user-mgmt-stats,' +
+      '.user-table,' +
+      '#activity-log-container,' +
+      '.admin-status-panel,' +
+      '.admin-metric-grid,' +
+      '.admin-metric,' +
+      '.admin-pill,' +
+      '.admin-badge,' +
+      '.admin-mode'
+    ).forEach(function(el){ if (el) el.classList.add('hidden'); });
+
+    var planEl = document.getElementById('uc-plan');
+    var nameEl = document.getElementById('uc-name');
+    if (planEl) planEl.textContent = 'USER ACCESS';
+    if (nameEl) nameEl.textContent = 'USER';
+  } catch (e) {}
+})();
+
+
+initMatrix('cv-matrix');
+buildTicker('ticker', ['SECURITY OPERATIONS CENTER ONLINE — ALL ENGINES ACTIVE','CVE INTEL FEED: LIVE SYNCHRONIZED','THREAT MONITORING: CONTINUOUS STREAMING','SCAN ENGINE v4.9.2 — OPERATIONAL','SYSTEM ADMIN MODE: SECURE SESSION']);
+
+/* ── LIVE CLOCK ── */
+function updateClock() {
+  const now = new Date();
+  document.getElementById('live-time').textContent = now.toUTCString().replace('GMT','UTC');
+}
+setInterval(updateClock, 1000); updateClock();
+
+/* ── USER CHIP ── */
+const formatRoleText = role => {
+  const r = String(role || '').toUpperCase();
+
+  if (
+    r === 'SYSTEM_ADMIN' ||
+    r === 'ADMIN' ||
+    r === 'DEMO_ADMIN'
+  ) {
+    return 'ADMINISTRATOR';
+  }
+
+  return 'USER';
+};
+
+const formatPlanText = role => {
+  const r = String(role || '').toUpperCase();
+
+  if (
+    r === 'SYSTEM_ADMIN' ||
+    r === 'ADMIN' ||
+    r === 'DEMO_ADMIN'
+  ) {
+    return 'ADMIN ACCESS';
+  }
+
+  return 'USER ACCESS';
+};
+if (user) {
+  document.getElementById('uc-avatar').textContent =
+    (user.username || user.email || '?')[0].toUpperCase();
+
+  document.getElementById('uc-name').textContent =
+    formatRoleText(user.role);
+
+  document.getElementById('uc-plan').textContent =
+    formatPlanText(user.role);
+
+  document.getElementById('nav-user-btn').textContent =
+    (user.username || user.email || 'ADMIN').toUpperCase();
+
+  document.getElementById('nav-user-btn').classList.remove('hidden');
+  document.getElementById('nav-login-btn').classList.add('hidden');
+
+} else {
+  document.getElementById('uc-name').textContent = 'SYSTEM ADMIN';
+  document.getElementById('uc-plan').textContent = 'ADMIN ACCESS';
+}
+
+/* ── DASHBOARD RENDER ── */
+function dashboardRender() {
+  const role = ((sessionStorage.getItem('userRole') || '') + '').toLowerCase();
+  const isAdmin = (role === 'system_admin' || role === 'admin');
+  const history = JSON.parse(localStorage.getItem('npsvas_scan_history') || '[]');
+  const user = JSON.parse(localStorage.getItem('npsvas_user') || '{}');
+
+
+  const mapRiskLabel = label => {
+    if (!label) return 'LOW';
+    const normalized = String(label).trim().toLowerCase();
+    if (normalized.includes('crit')) return 'Critical';
+    if (normalized.includes('high')) return 'High';
+    if (normalized.includes('medium')) return 'Medium';
+    return 'Low';
+  };
+  const generateOpenPorts = ip => {
+    const portSets = ['22, 80, 443', '22, 80, 443, 3389', '22, 80, 443, 445', '22, 443, 3306', '22, 80, 443, 445, 3389'];
+    let hash = 0;
+    for (let i = 0; i < ip.length; i++) hash = (hash * 31 + ip.charCodeAt(i)) % portSets.length;
+    return portSets[hash];
+  };
+  const ensureHistoryEntry = entry => {
+    const normalized = Object.assign({}, entry);
+    normalized.openPorts = normalized.openPorts || generateOpenPorts(normalized.targetIp || '10.0.0.1');
+    normalized.riskLevel = mapRiskLabel(normalized.riskLevel);
+    normalized.findingsCount = normalized.findingsCount != null ? normalized.findingsCount : Math.floor(Math.random() * 12) + (normalized.riskLevel === 'Critical' ? 8 : normalized.riskLevel === 'High' ? 5 : normalized.riskLevel === 'Medium' ? 3 : 1);
+    normalized.duration = normalized.duration != null ? normalized.duration : Math.max(18, Math.round((normalized.riskLevel === 'Critical' ? 45 : normalized.riskLevel === 'High' ? 34 : normalized.riskLevel === 'Medium' ? 24 : 16) + Math.random() * 10));
+    normalized.scanId = normalized.scanId || `SCAN-${Math.floor(Math.random() * 900000 + 100000)}`;
+    normalized.targetIp = normalized.targetIp || `10.${Math.floor(Math.random() * 240)}.${Math.floor(Math.random() * 240)}.${Math.floor(Math.random() * 240)}`;
+    return normalized;
+  };
+  const historyData = history.length ? history.map(ensureHistoryEntry) : [
+    ensureHistoryEntry({scanId:'SCAN-592701', targetIp:'10.33.129.12', openPorts:'22, 80, 443, 3389', findingsCount:9, riskLevel:'Critical', duration:42}),
+    ensureHistoryEntry({scanId:'SCAN-592702', targetIp:'10.47.58.93', openPorts:'22, 80, 443', findingsCount:5, riskLevel:'High', duration:32}),
+    ensureHistoryEntry({scanId:'SCAN-592703', targetIp:'10.144.23.54', openPorts:'22, 443, 445', findingsCount:3, riskLevel:'Medium', duration:24}),
+    ensureHistoryEntry({scanId:'SCAN-592704', targetIp:'10.224.66.81', openPorts:'22, 80, 443, 445, 3389', findingsCount:12, riskLevel:'Critical', duration:47}),
+    ensureHistoryEntry({scanId:'SCAN-592705', targetIp:'10.88.2.150', openPorts:'22, 80, 443', findingsCount:2, riskLevel:'Low', duration:19}),
+  ];
+
+  // A. Top Summary Cards
+  const totalScans = historyData.length;
+  const totalFindings = historyData.reduce((sum, s) => sum + (s.findingsCount || 0), 0);
+  const avgDuration = totalScans > 0 ? historyData.reduce((sum, s) => sum + (s.duration || 0), 0) / totalScans : 0;
+
+  document.getElementById('kpi-scans').innerHTML = '0';
+  document.getElementById('kpi-scans').dataset.count = totalScans;
+  document.getElementById('kpi-threats').innerHTML = '0';
+  document.getElementById('kpi-threats').dataset.count = totalFindings;
+  document.getElementById('kpi-vulns').innerHTML = '0';
+  document.getElementById('kpi-vulns').dataset.count = totalFindings;
+  document.getElementById('kpi-response').innerHTML = '0.0s';
+
+  animateValue('kpi-scans', 0, totalScans, 2000);
+  animateValue('kpi-threats', 0, totalFindings, 2000);
+  animateValue('kpi-vulns', 0, totalFindings, 2000);
+  animateFloat('kpi-response', 0, avgDuration, 2000, 's');
+
+  const activeHosts = Math.max(32, Math.round(totalScans * 1.2 + 24));
+  const criticalAlerts = Math.max(5, Math.round(totalFindings * 0.4));
+  const feedStatus = 'ACTIVE';
+  const cveStatus = 'SYNCED';
+  const metricHosts = document.getElementById('metric-hosts');
+  const metricAlerts = document.getElementById('metric-alerts');
+  const metricFeed = document.getElementById('metric-feed');
+  const metricCve = document.getElementById('metric-cve');
+  if (metricHosts) metricHosts.textContent = activeHosts;
+  if (metricAlerts) metricAlerts.textContent = criticalAlerts;
+  if (metricFeed) metricFeed.textContent = feedStatus;
+  if (metricCve) metricCve.textContent = cveStatus;
+
+  // B. Academic Scan Activity Graph
+  const chartCanvas = document.getElementById('activity-chart');
+  if (chartCanvas) {
+    const parent = chartCanvas.parentElement || chartCanvas;
+    const width = Math.max(parent.clientWidth || 600, 600);
+    const height = 180;
+    chartCanvas.width = width;
+    chartCanvas.height = height;
+    chartCanvas.style.width = '100%';
+    chartCanvas.style.height = `${height}px`;
+    const ctx = chartCanvas.getContext('2d');
+    if (ctx) {
+      const margin = {left: 40, right: 20, top: 24, bottom: 30};
+      const graphWidth = width - margin.left - margin.right;
+      const graphHeight = height - margin.top - margin.bottom;
+      const count = 24;
+      const labelIndexes = [0, 4, 8, 12, 16, 20, 23];
+      const labels = ['00', '04', '08', '12', '16', '20', '24'];
+
+      const makeScanData = () => Array.from({length: count}, (_, i) => {
+        const base = Math.max(5, Math.round(totalScans / 5));
+        return Math.max(1, Math.round(base + Math.sin((i / count) * Math.PI * 1.2) * base * 0.4 + (Math.random() * base * 0.4)));
+      });
+      const makeThreatData = () => Array.from({length: count}, (_, i) => {
+        const base = Math.max(2, Math.round(totalFindings / 8));
+        return Math.max(0, Math.round(base + Math.cos((i / count) * Math.PI * 1.15) * base * 0.35 + (Math.random() * base * 0.35)));
+      });
+
+      let scanData = makeScanData();
+      let threatData = makeThreatData();
+      const pulseIndices = [3, 11, 18];
+
+      const plotPoints = data => data.map((value, index) => {
+        const x = margin.left + (index / (count - 1)) * graphWidth;
+        const y = margin.top + graphHeight - (value / Math.max(...scanData, ...threatData, 8)) * graphHeight;
+        return {x, y, value};
+      });
+
+      const drawBase = () => {
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = 'rgba(1,7,13,.95)';
+        ctx.fillRect(0, 0, width, height);
+        ctx.strokeStyle = 'rgba(0,255,231,.08)';
+        ctx.lineWidth = 1;
+        for (let row = 0; row <= 4; row++) {
+          const y = margin.top + (graphHeight / 4) * row;
+          ctx.beginPath();
+          ctx.moveTo(margin.left, y);
+          ctx.lineTo(width - margin.right, y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(184,234,244,.35)';
+        ctx.font = '10px var(--mono)';
+        ctx.textAlign = 'left';
+        ctx.fillText('24H SCAN ACTIVITY', margin.left, 14);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(184,234,244,.28)';
+        labelIndexes.forEach((idx, labelIndex) => {
+          const x = margin.left + (idx / (count - 1)) * graphWidth;
+          ctx.fillText(labels[labelIndex], x, height - 8);
+          ctx.beginPath();
+          ctx.moveTo(x, height - margin.bottom + 4);
+          ctx.lineTo(x, height - margin.bottom + 10);
+          ctx.stroke();
+        });
+      };
+
+      const drawLine = (points, color, glow, widthPx, progress, fill) => {
+        const lastIndex = Math.max(0, Math.floor(progress * (points.length - 1)));
+        const currentPart = points[lastIndex];
+        ctx.save();
+        if (fill) {
+          ctx.beginPath();
+          ctx.moveTo(points[0].x, margin.top + graphHeight);
+          for (let i = 0; i <= lastIndex; i++) ctx.lineTo(points[i].x, points[i].y);
+          if (lastIndex < points.length - 1) {
+            const next = points[lastIndex + 1];
+            const segmentProgress = (progress * (points.length - 1)) - lastIndex;
+            const x = points[lastIndex].x + (next.x - points[lastIndex].x) * segmentProgress;
+            const y = points[lastIndex].y + (next.y - points[lastIndex].y) * segmentProgress;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(currentPart.x, margin.top + graphHeight);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(0,255,231,.12)';
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i <= lastIndex; i++) ctx.lineTo(points[i].x, points[i].y);
+        if (lastIndex < points.length - 1) {
+          const next = points[lastIndex + 1];
+          const segmentProgress = (progress * (points.length - 1)) - lastIndex;
+          const x = points[lastIndex].x + (next.x - points[lastIndex].x) * segmentProgress;
+          const y = points[lastIndex].y + (next.y - points[lastIndex].y) * segmentProgress;
+          ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = widthPx;
+        ctx.shadowColor = glow;
+        ctx.shadowBlur = 16;
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      const drawDots = (points, color, isPrimary) => {
+        points.forEach((pt, index) => {
+          if (index % 3 === 0 || index === points.length - 1) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, isPrimary ? 6 : 4, 0, Math.PI * 2);
+            ctx.fillStyle = isPrimary ? 'rgba(0,255,231,.65)' : color;
+            ctx.shadowColor = isPrimary ? 'rgba(0,255,231,.5)' : 'rgba(255,34,68,.25)';
+            ctx.shadowBlur = isPrimary ? 20 : 10;
+            ctx.fill();
+            ctx.restore();
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, isPrimary ? 3 : 2.5, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+          }
+        });
+      };
+
+      const pulseDots = pulseIndices.map(i => i % count);
+      let pulsePhase = 0;
+      const renderFrame = progress => {
+        drawBase();
+        const scanPoints = plotPoints(scanData);
+        const threatPoints = plotPoints(threatData);
+        drawLine(scanPoints, 'rgba(0,255,231,.95)', 'rgba(0,255,231,.35)', 2.8, progress, true);
+        drawLine(threatPoints, 'rgba(255,34,68,.95)', 'rgba(255,34,68,.28)', 2, progress, false);
+        scanPoints.forEach((pt, index) => {
+          if (index % 3 === 0 || index === count - 1) {
+            const pulsing = pulseDots.includes(index);
+            ctx.save();
+            ctx.beginPath();
+            const radius = pulsing ? 6 + Math.sin(pulsePhase) * 1.2 : 5;
+            ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,255,231,.7)';
+            ctx.shadowColor = 'rgba(0,255,231,.45)';
+            ctx.shadowBlur = pulsing ? 26 : 16;
+            ctx.fill();
+            ctx.restore();
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+            ctx.fillStyle = '#0ff';
+            ctx.fill();
+          }
+        });
+        pulsePhase += 0.08;
+      };
+
+      const animateDraw = () => {
+        const start = performance.now();
+        const duration = 900;
+        const frame = now => {
+          const progress = Math.min((now - start) / duration, 1);
+          renderFrame(progress);
+          if (progress < 1) requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      };
+
+      const refreshChart = () => {
+        scanData = makeScanData();
+        threatData = makeThreatData();
+        animateDraw();
+      };
+
+      animateDraw();
+      if (!window.__activityChartRefreshId) {
+        window.__activityChartRefreshId = setInterval(refreshChart, 6000);
+      }
+    }
+  }
+
+  // C. Live Security Event Feed
+  const feed = document.getElementById('activity-feed');
+  if (feed) {
+    if (totalScans > 0) {
+      const latest = historyData[0];
+      const now = new Date();
+      const entries = [
+        `[${new Date(now.getTime() - 5000).toLocaleTimeString()}] Scan initiated for ${latest.targetIp}`,
+        `[${new Date(now.getTime() - 3800).toLocaleTimeString()}] Open ports detected: ${latest.openPorts}`,
+        `[${new Date(now.getTime() - 2400).toLocaleTimeString()}] ${latest.findingsCount} vulnerabilities analyzed`,
+        `[${new Date(now.getTime() - 1200).toLocaleTimeString()}] Risk classified as ${latest.riskLevel}`,
+        `[${now.toLocaleTimeString()}] Scan report pushed to SOC archive`,
+      ];
+      feed.innerHTML = entries.map(msg => `<div class="af-item"><div class="af-dot" style="background: var(--g);"></div><div class="af-content"><div class="af-action">${msg}</div></div></div>`).join('');
+    } else {
+      feed.innerHTML = '<div class="af-item"><div class="af-dot" style="background: transparent;"></div><div class="af-content"><div class="af-action" style="animation: blink 1s infinite;">_</div></div></div>';
+    }
+  }
+
+  // D. Threat Severity Panel
+  updateSeverityBars(history);
+
+  // E. Threat Radar - already rendered
+
+  // F. User Security Profile
+  const profileContainer = document.querySelector('.d-user-profile .cp-body');
+  if (profileContainer) {
+    const lastScan = totalScans > 0 ? historyData[0] : null;
+    const riskColor = lastScan ? {Critical: 'var(--r)', High: 'var(--a)', Medium: 'var(--c)', Low: 'var(--g)'}[lastScan.riskLevel] || 'var(--g)' : 'var(--g)';
+    const roleLabel = formatRoleText(user.role || 'USER_ANALYST');
+    const planLabel = formatPlanText(user.plan);
+    profileContainer.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;padding:1.5rem">
+        <div>
+          <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Registered Email:</strong> ${user.email || 'N/A'}</div>
+          <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Access Role:</strong> ${roleLabel}</div>
+          <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Last Login:</strong> ${new Date().toUTCString().replace('GMT','UTC')}</div>
+          <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Privilege Level:</strong> ${planLabel}</div>
+        </div>
+        <div>
+          <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Last Scan Target:</strong> ${lastScan ? lastScan.targetIp : 'N/A'}</div>
+          <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Last Risk Score:</strong> <span style="color:${riskColor};text-shadow:0 0 5px ${riskColor}">${lastScan ? lastScan.riskLevel.toUpperCase() : 'N/A'}</span></div>
+          <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Threat Feed Sync:</strong> <span style="color:var(--g);text-shadow:0 0 5px var(--g)">ACTIVE</span></div>
+          <div style="margin-bottom:1rem;font-family:var(--mono);color:rgba(184,234,244,.7)"><strong style="color:var(--c)">Session Status:</strong> <span style="color:var(--g);text-shadow:0 0 5px var(--g)">SECURE</span></div>
+        </div>
+      </div>
+       `;
+    }
+
+  // G. Recent Scan History Table
+  const tbody = document.getElementById('scan-history-tbody');
+  if (tbody) {
+    if (!historyData.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:rgba(184,234,244,.2);letter-spacing:2px">No scans performed yet</td></tr>';
+    } else {
+      tbody.innerHTML = historyData.slice(0, 5).map(entry => {
+        const riskColor = {Critical: 'var(--r)', High: 'var(--a)', Medium: 'var(--c)', Low: 'var(--g)'}[entry.riskLevel] || 'var(--g)';
+        return `<tr>
+          <td style="color:var(--c)">${entry.scanId}</td>
+          <td>${entry.targetIp}</td>
+          <td>${entry.openPorts}</td>
+          <td>${entry.findingsCount}</td>
+          <td style="color:${riskColor};text-shadow:0 0 5px ${riskColor}">${entry.riskLevel.toUpperCase()}</td>
+          <td>${entry.duration}s</td>
+        </tr>`;
+      }).join('');
+    }
+  }
+}
+
+/* ── SEVERITY BARS ── */
+function updateSeverityBars(history) {
+  const riskCounts = {Critical: 0, High: 0, Medium: 0, Low: 0};
+  history.forEach(s => {
+    if (riskCounts.hasOwnProperty(s.riskLevel)) riskCounts[s.riskLevel]++;
+  });
+  const max = Math.max(...Object.values(riskCounts), 1);
+  const sevData = [
+    {label:'CRITICAL', count: riskCounts.Critical, color:'var(--r)', max},
+    {label:'HIGH', count: riskCounts.High, color:'var(--a)', max},
+    {label:'MEDIUM', count: riskCounts.Medium, color:'var(--c)', max},
+    {label:'LOW', count: riskCounts.Low, color:'var(--g)', max},
+  ];
+  document.getElementById('sev-bars').innerHTML = sevData.map(s=>`
+    <div class="sev-bar-row">
+      <span class="sb-label">${s.label}</span>
+      <div class="sb-bar-track"><div class="sb-bar-fill" style="width:${(s.count/s.max)*100}%;background:${s.color};box-shadow:0 0 6px ${s.color}"></div></div>
+      <span class="sb-count" style="color:${s.color}">${s.count}</span>
+    </div>`).join('');
+}
+
+/* ── MINI RADAR ── */
+(function() {
+  const cv = document.getElementById('mini-radar');
+  if (!cv) return;
+  const cx = cv.getContext('2d');
+  const CX=100,CY=100,R=85; let angle=0;
+  const blips=[{a:45,r:60},{a:130,r:40},{a:220,r:70},{a:310,r:50},{a:170,r:30}];
+  (function draw(){
+    cx.clearRect(0,0,200,200);
+    [R,.75*R,.5*R,.25*R].forEach(r=>{
+      cx.beginPath();cx.arc(CX,CY,r,0,Math.PI*2);
+      cx.strokeStyle=`rgba(0,255,231,${.06+.04*(R-r)/R})`;cx.lineWidth=.5;cx.stroke();
+    });
+    cx.strokeStyle='rgba(0,255,231,.08)';cx.lineWidth=.4;
+    [[CX,CY-R,CX,CY+R],[CX-R,CY,CX+R,CY]].forEach(([x1,y1,x2,y2])=>{cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke()});
+    // sweep
+    cx.save();cx.translate(CX,CY);cx.rotate(angle);
+    cx.beginPath();cx.moveTo(0,0);cx.arc(0,0,R,-Math.PI/2,-Math.PI/2+Math.PI*.8);cx.closePath();
+    const grad=cx.createRadialGradient(0,0,0,0,0,R);
+    grad.addColorStop(0,'rgba(0,255,231,.3)');grad.addColorStop(1,'rgba(0,255,231,0)');
+    cx.fillStyle=grad;cx.fill();
+    cx.beginPath();cx.moveTo(0,-R);cx.lineTo(0,0);
+    cx.strokeStyle='rgba(0,255,231,.8)';cx.lineWidth=1.5;cx.stroke();
+    cx.restore();
+    // blips
+    blips.forEach(b=>{
+      const ba=(b.a*Math.PI/180)%(Math.PI*2);
+      const sa=angle%(Math.PI*2);
+      const diff=((ba-sa)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+      if(diff<.5){
+        const bx=CX+b.r*Math.cos(b.a*Math.PI/180-Math.PI/2);
+        const by=CY+b.r*Math.sin(b.a*Math.PI/180-Math.PI/2);
+        cx.beginPath();cx.arc(bx,by,4,0,Math.PI*2);
+        cx.fillStyle=`rgba(255,34,68,${1-diff/0.5})`;cx.fill();
+        cx.beginPath();cx.arc(bx,by,8,0,Math.PI*2);
+        cx.strokeStyle=`rgba(255,34,68,${.5*(1-diff/0.5)})`;cx.lineWidth=1;cx.stroke();
+      }
+    });
+    cx.beginPath();cx.arc(CX,CY,4,0,Math.PI*2);cx.fillStyle='var(--c)';cx.fill();
+    angle+=.025;requestAnimationFrame(draw);
+  })();
+})();
+
+/* ── HEALTH ── */
+async function loadHealth() {
+  try {
+    const r = await API.get('/dashboard/health');
+    const h = r.health;
+    const items = [
+      {name:'API Server', val:'ONLINE', status:'ok'},
+      {name:'WebSocket', val:'ACTIVE', status:'ok'},
+      {name:'CVE Database', val:'SYNCED', status:'ok'},
+      {name:'Scan Engine', val:'READY', status:'ok'},
+      {name:'Auth Service', val:'SECURE', status:'ok'},
+    ];
+    document.getElementById('health-grid').innerHTML = items.map(i=>`
+      <div class="health-row ${i.status}">
+        <span class="hr-name">${i.name}</span>
+        <div style="display:flex;align-items:center;gap:.7rem"><span class="hr-val">${i.val}</span><span class="hr-status ${i.status}"><div class="pulse ${i.status === 'ok' ? 'g' : 'r'}" style="width:4px;height:4px;display:inline-block;margin-right:.3rem"></div>${i.status.toUpperCase()}</span></div>
+      </div>`).join('');
+  } catch {}
+}
+loadHealth();
+
+/* ── WS EVENTS ── */
+WS.on('stats:update', d => {
+  const wc = document.getElementById('db-ws-clients');
+  if (wc) wc.textContent = d.connectedClients||0;
+});
+WS.on('clients:update', d => {
+  const wc = document.getElementById('db-ws-clients');
+  if (wc) wc.textContent = d.count;
+});
+
+/* ── HELPERS ── */
+function formatUptime(s) {
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = Math.floor(s%60);
+  return `${h}h ${m}m ${sec}s`;
+}
+
+function animateValue(id, start, end, duration, suffix = '') {
+  const obj = document.getElementById(id);
+  if (!obj) return;
+  let startTimestamp = null;
+  const step = (timestamp) => {
+    if (!startTimestamp) startTimestamp = timestamp;
+    const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+    const value = Math.floor(progress * (end - start) + start);
+    obj.innerHTML = value + suffix;
+    if (progress < 1) {
+      window.requestAnimationFrame(step);
+    }
+  };
+  window.requestAnimationFrame(step);
+}
+
+function animateFloat(id, start, end, duration, suffix = '') {
+  const obj = document.getElementById(id);
+  if (!obj) return;
+  let startTimestamp = null;
+  const step = (timestamp) => {
+    if (!startTimestamp) startTimestamp = timestamp;
+    const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+    const value = (progress * (end - start) + start).toFixed(1);
+    obj.innerHTML = value + suffix;
+    if (progress < 1) {
+      window.requestAnimationFrame(step);
+    }
+  };
+  window.requestAnimationFrame(step);
+}
+
+// Initialize dashboard on DOMContentLoaded
+document.addEventListener('DOMContentLoaded', dashboardRender);
+</script>
+</body>
+</html>

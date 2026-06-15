@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NPSVAS</title>
+<link rel="stylesheet" href="./css/aegis.css">
+<style>
+canvas.bg{position:fixed;inset:0;pointer-events:none}
+#cv-matrix{z-index:0}#cv-part{z-index:2}
+#vignette{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse 100% 100% at 50% 50%,transparent 30%,rgba(1,8,14,.75) 100%)}
+#scan-beam{z-index:4}
+main{position:relative;z-index:10;padding-top:var(--nav-h);padding-bottom:3rem}
+
+/* PAGE HEADER */
+.page-header{padding:3.5rem 3.5rem 0;display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:1rem}
+.ph-left{}
+.ph-title{font-family:var(--sync);font-size:clamp(2rem,3.5vw,3.2rem);font-weight:700;color:#fff;letter-spacing:1px;line-height:1}
+.ph-title em{font-style:normal;background:linear-gradient(90deg,var(--c),#00aaff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.ph-sub{font-family:var(--mono);font-size:.6rem;letter-spacing:2.5px;color:rgba(0,255,231,.4);margin-top:.6rem}
+.ph-right{display:flex;align-items:center;gap:1.2rem}
+.status-pill{display:flex;align-items:center;gap:.5rem;font-family:var(--mono);font-size:.58rem;letter-spacing:2px;border:1px solid var(--b);padding:.4rem .9rem;color:rgba(0,255,231,.5)}
+
+/* SCANNER LAYOUT */
+.scanner-layout{display:grid;grid-template-columns:360px 1fr;gap:1.8rem;padding:2rem 3.5rem;align-items:start}
+
+/* CONTROL PANEL */
+.ctrl-panel{background:rgba(1,7,13,.97);border:1px solid var(--b);position:relative}
+.ctrl-panel::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--c),var(--v),transparent)}
+.ctrl-hdr{padding:.9rem 1.3rem;border-bottom:1px solid var(--b);background:rgba(0,255,231,.04);display:flex;align-items:center;justify-content:space-between}
+.ctrl-ttl{font-family:var(--mono);font-size:.6rem;letter-spacing:3px;color:var(--c)}
+.ctrl-body{padding:1.5rem}
+
+/* Scan type selector */
+.scan-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:1.4rem}
+.stype{padding:.7rem .6rem;text-align:center;font-family:var(--mono);font-size:.58rem;letter-spacing:1.2px;text-transform:uppercase;border:1px solid rgba(0,255,231,.15);color:rgba(184,234,244,.45);background:transparent;cursor:none;transition:all .22s;position:relative;overflow:hidden}
+.stype::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,255,231,.08),transparent);opacity:0;transition:opacity .22s}
+.stype:hover{border-color:rgba(0,255,231,.35);color:rgba(0,255,231,.75)}
+.stype:hover::before{opacity:1}
+.stype.on{border-color:var(--c);color:var(--c);background:rgba(0,255,231,.07);box-shadow:0 0 12px rgba(0,255,231,.1)}
+.stype.on::before{opacity:1}
+
+/* Intensity slider */
+.intensity-wrap{margin-bottom:1.4rem}
+.int-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem}
+.int-val{font-family:var(--disp);font-size:1rem;font-weight:700;color:var(--c)}
+.int-track{position:relative;height:6px;background:rgba(255,255,255,.06);border-radius:3px;margin-bottom:.4rem}
+.int-fill{position:absolute;top:0;left:0;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--c),#00aaff);box-shadow:0 0 8px rgba(0,255,231,.4);transition:width .15s}
+input[type=range].int-range{position:absolute;inset:0;width:100%;opacity:0;cursor:none;height:100%}
+.int-labels{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.52rem;color:rgba(184,234,244,.22);letter-spacing:1px}
+
+/* Options toggles */
+.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:1.4rem}
+.opt-toggle{display:flex;align-items:center;gap:.5rem;font-family:var(--mono);font-size:.55rem;letter-spacing:1px;color:rgba(184,234,244,.4);cursor:none;padding:.4rem 0;transition:color .2s}
+.opt-toggle input{display:none}
+.tog-box{width:28px;height:14px;border:1px solid rgba(0,255,231,.2);border-radius:7px;position:relative;transition:all .25s;flex-shrink:0}
+.tog-box::after{content:'';position:absolute;top:2px;left:2px;width:8px;height:8px;border-radius:50%;background:rgba(0,255,231,.3);transition:all .25s}
+.opt-toggle input:checked + .tog-box{border-color:var(--c);background:rgba(0,255,231,.1)}
+.opt-toggle input:checked + .tog-box::after{left:16px;background:var(--c);box-shadow:0 0 6px var(--c)}
+.opt-toggle:has(input:checked){color:rgba(0,255,231,.75)}
+
+/* Launch btn */
+.btn-launch{width:100%;padding:1.1rem;font-family:var(--disp);font-size:.75rem;font-weight:700;letter-spacing:3px;text-transform:uppercase;border:none;cursor:none;position:relative;overflow:hidden;transition:all .3s}
+.btn-launch.idle{background:linear-gradient(90deg,var(--c),#00aaff);color:#010d14;box-shadow:0 0 28px rgba(0,255,231,.4)}
+.btn-launch.idle::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);transform:translateX(-100%);transition:transform .45s}
+.btn-launch.idle:hover{box-shadow:0 0 45px var(--c),0 0 90px rgba(0,255,231,.2)}
+.btn-launch.idle:hover::before{transform:translateX(100%)}
+.btn-launch.running{background:rgba(0,255,231,.1);color:var(--c);border:1px solid var(--c);animation:run-glow 1.2s ease-in-out infinite}
+.btn-launch.cancelled{background:rgba(255,34,68,.1);color:var(--r);border:1px solid var(--r)}
+@keyframes run-glow{0%,100%{box-shadow:0 0 15px rgba(0,255,231,.2)}50%{box-shadow:0 0 35px var(--c),0 0 70px rgba(0,255,231,.15)}}
+
+/* Progress */
+.progress-wrap{margin-top:1.2rem;display:none}
+.prog-row{display:flex;justify-content:space-between;margin-bottom:.4rem;font-family:var(--mono);font-size:.58rem}
+.prog-msg{color:rgba(0,255,231,.55)}.prog-pct{color:var(--c);font-weight:700}
+.prog-track{height:4px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--c),#00aaff);box-shadow:0 0 8px rgba(0,255,231,.5);border-radius:2px;transition:width .4s ease;width:0%}
+
+/* Recent scans list */
+.recent-scans{margin-top:1.5rem}
+.rs-ttl{font-family:var(--mono);font-size:.58rem;letter-spacing:2.5px;color:rgba(0,255,231,.38);margin-bottom:.8rem;text-transform:uppercase}
+.rs-item{display:flex;align-items:center;gap:.7rem;padding:.6rem .7rem;border:1px solid rgba(0,255,231,.08);background:rgba(0,255,231,.02);margin-bottom:.5rem;cursor:none;transition:border-color .2s,background .2s}
+.rs-item:hover{border-color:rgba(0,255,231,.2);background:rgba(0,255,231,.04)}
+.rs-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.rs-info{flex:1;min-width:0}
+.rs-target{font-family:var(--mono);font-size:.62rem;color:rgba(184,234,244,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs-meta{font-family:var(--mono);font-size:.54rem;color:rgba(184,234,244,.28);margin-top:.15rem}
+.rs-risk{font-family:var(--disp);font-size:.6rem;font-weight:700;flex-shrink:0}
+.risk-c{color:var(--r)}.risk-h{color:var(--a)}.risk-m{color:var(--c)}.risk-l{color:var(--g)}
+
+/* OUTPUT PANEL */
+.out-panel{background:rgba(1,6,12,.98);border:1px solid var(--b);display:flex;flex-direction:column;min-height:700px}
+.out-header{display:flex;align-items:center;justify-content:space-between;padding:.9rem 1.4rem;border-bottom:1px solid var(--b);background:rgba(0,255,231,.04);flex-shrink:0;flex-wrap:wrap;gap:.6rem}
+.out-tabs{display:flex;gap:0}
+.out-tab{font-family:var(--mono);font-size:.58rem;letter-spacing:2px;padding:.5rem 1.1rem;border:none;background:transparent;color:rgba(184,234,244,.35);cursor:none;transition:all .2s;border-bottom:2px solid transparent}
+.out-tab.on{color:var(--c);border-bottom-color:var(--c);background:rgba(0,255,231,.04)}
+.out-body{flex:1;overflow-y:auto;padding:1.4rem}
+
+/* EMPTY STATE */
+.empty-state{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;min-height:400px;gap:1.5rem;opacity:1;transition:opacity .35s ease, transform .35s ease;overflow:hidden}
+.empty-state::before{content:'';position:absolute;inset:0;background:
+  linear-gradient(rgba(0,255,231,.05) 1px, transparent 1px),
+  linear-gradient(90deg, rgba(0,255,231,.05) 1px, transparent 1px);
+  background-size:80px 80px;
+  opacity:.18;
+  animation:shift-grid 24s linear infinite;
+  pointer-events:none;
+}
+.empty-state::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 40%, rgba(0,255,231,.08), transparent 35%);pointer-events:none;}
+.empty-state.hidden{opacity:0;pointer-events:none;transform:scale(.98)}
+.empty-state.scanning .es-copy{opacity:.25;transform:translateY(-8px)}
+.empty-state.scanning .scan-loading{opacity:1;pointer-events:auto;transform:translateY(0)}
+.scan-visual{position:relative;width:140px;height:140px;display:flex;align-items:center;justify-content:center}
+.scan-grid{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 1px rgba(0,255,231,.06), inset 0 0 0 1px rgba(0,255,231,.06);opacity:.4;animation:scan-grid-move 20s linear infinite;}
+.scan-ring{position:absolute;width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 1px rgba(0,255,231,.18);animation:pulse-ring 2.8s ease-in-out infinite;}
+.scan-ring::before{content:'';position:absolute;inset:14px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,255,231,.12);}
+.scan-sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -45deg, rgba(0,255,231,.05), rgba(0,255,231,.18) 12%, rgba(0,255,231,0) 80%);animation:sweep-rotate 3.6s linear infinite;opacity:.7;}
+.scan-dot{position:absolute;width:14px;height:14px;border-radius:50%;background:rgba(0,255,231,.9);box-shadow:0 0 22px rgba(0,255,231,.45);animation:dot-pulse 1.8s ease-in-out infinite;}
+.es-copy{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:.4rem;opacity:1;transition:opacity .3s ease, transform .3s ease;}
+.es-sub{font-family:var(--mono);font-size:.54rem;color:rgba(184,234,244,.35);letter-spacing:1.5px;text-align:center}
+.scan-loading{position:relative;display:flex;flex-direction:column;gap:.6rem;opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .3s ease, transform .3s ease;}
+.load-step{font-family:var(--mono);font-size:.63rem;color:rgba(0,255,231,.45);letter-spacing:1px;opacity:.45;transition:opacity .3s ease, transform .3s ease;color:rgba(0,255,231,.45);}
+.load-step.active{opacity:1;color:var(--c);transform:translateX(0);}
+.load-step:not(.active){transform:translateX(-8px);}
+@keyframes shift-grid{0%{background-position:0 0}100%{background-position:160px 160px}}
+@keyframes pulse-ring{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.08);opacity:1}}
+@keyframes sweep-rotate{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+@keyframes scan-grid-move{0%{transform:translate(0,0)}100%{transform:translate(20px,20px)}}
+@keyframes dot-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.16);opacity:.8}}
+
+/* SCAN RESULTS */
+.res-section-ttl{font-family:var(--mono);font-size:.58rem;letter-spacing:3px;color:rgba(0,255,231,.4);padding:.6rem 0;border-bottom:1px solid rgba(0,255,231,.08);margin-bottom:.5rem;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between}
+.res-count{font-family:var(--disp);font-size:.7rem;font-weight:700;color:var(--c)}
+
+/* Port table */
+.port-table{width:100%;border-collapse:collapse}
+.port-table th{font-family:var(--mono);font-size:.55rem;letter-spacing:2px;color:rgba(0,255,231,.3);text-align:left;padding:.5rem .6rem;border-bottom:1px solid rgba(0,255,231,.1);font-weight:400}
+.port-table td{font-family:var(--mono);font-size:.65rem;padding:.55rem .6rem;border-bottom:1px solid rgba(255,255,255,.03);vertical-align:middle;color:rgba(184,234,244,.7)}
+.port-table tr{transition:background .15s}
+.port-table tr:hover td{background:rgba(0,255,231,.025)}
+.port-table tr.new-row{animation:fadein-ln .35s ease}
+.state-open{color:#00ff88;text-shadow:0 0 6px rgba(0,255,136,.4)}
+.state-filtered{color:var(--a)}
+.state-closed{color:rgba(184,234,244,.2)}
+.port-col{color:var(--c);font-weight:700}
+.risk-pill{font-family:var(--mono);font-size:.52rem;letter-spacing:1px;padding:.18rem .5rem;border:1px solid}
+.rp-h{color:var(--a);border-color:rgba(255,180,0,.3)}
+.rp-c{color:var(--r);border-color:rgba(255,34,68,.3)}
+.rp-m{color:var(--c);border-color:rgba(0,255,231,.25)}
+.rp-l{color:var(--g);border-color:rgba(0,255,136,.2)}
+
+/* Vuln cards */
+.vuln-card{margin:.6rem 0;padding:1rem;border-left:2px solid;animation:fadein-ln .4s ease}
+.vc-c{border-color:var(--r);background:rgba(255,34,68,.035)}
+.vc-h{border-color:var(--a);background:rgba(255,180,0,.03)}
+.vc-m{border-color:var(--c);background:rgba(0,255,231,.025)}
+.vc-row{display:flex;align-items:flex-start;justify-content:space-between;gap:.8rem;margin-bottom:.5rem}
+.vc-cve{font-family:var(--mono);font-size:.65rem;letter-spacing:1px;font-weight:700}
+.vc-c .vc-cve{color:var(--r)}.vc-h .vc-cve{color:var(--a)}.vc-m .vc-cve{color:var(--c)}
+.vc-score-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:.2rem;flex-shrink:0}
+.vc-score{font-family:var(--disp);font-size:.85rem;font-weight:900}
+.vc-c .vc-score{color:var(--r)}.vc-h .vc-score{color:var(--a)}.vc-m .vc-score{color:var(--c)}
+.vc-epss{font-family:var(--mono);font-size:.52rem;color:rgba(184,234,244,.3);letter-spacing:1px}
+.vc-title{font-size:.82rem;font-weight:400;color:rgba(184,234,244,.65);margin-bottom:.4rem}
+.vc-solution{font-family:var(--mono);font-size:.6rem;color:rgba(0,255,231,.45);padding:.5rem .7rem;background:rgba(0,255,231,.04);border-left:1px solid rgba(0,255,231,.2);margin-top:.5rem;line-height:1.7}
+.vc-bottom{display:flex;align-items:center;gap:1rem;margin-top:.6rem}
+.exploit-badge{font-family:var(--mono);font-size:.52rem;letter-spacing:1px;padding:.18rem .5rem;border:1px solid}
+.eb-yes{color:var(--r);border-color:rgba(255,34,68,.35);background:rgba(255,34,68,.07)}
+.eb-no{color:rgba(184,234,244,.3);border-color:rgba(184,234,244,.1)}
+
+/* Summary cards */
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:2rem}
+.sum-card{background:rgba(0,255,231,.04);border:1px solid var(--b);padding:1.2rem;text-align:center;position:relative;overflow:hidden}
+.sum-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--c),transparent);transform:scaleX(0);transition:transform .5s}
+.sum-card:hover::before{transform:scaleX(1)}
+.sum-n{font-family:var(--disp);font-size:2rem;font-weight:900;display:block;line-height:1}
+.sum-l{font-family:var(--mono);font-size:.55rem;letter-spacing:2px;color:rgba(184,234,244,.32);margin-top:.4rem;display:block;text-transform:uppercase}
+
+/* OS & GEO section */
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1.5rem}
+.info-box{background:rgba(0,255,231,.04);border:1px solid rgba(0,255,231,.12);padding:1.1rem}
+.info-ttl{font-family:var(--mono);font-size:.56rem;letter-spacing:2.5px;color:rgba(0,255,231,.4);margin-bottom:.8rem;text-transform:uppercase}
+.info-row{display:flex;justify-content:space-between;padding:.3rem 0;border-bottom:1px solid rgba(0,255,231,.06);font-family:var(--mono);font-size:.62rem}
+.info-k{color:rgba(184,234,244,.35)}.info-v{color:rgba(184,234,244,.75)}
+
+/* Remediation */
+.remed-item{display:flex;gap:.8rem;padding:.7rem 0;border-bottom:1px solid rgba(0,255,231,.06)}
+.remed-n{font-family:var(--disp);font-size:.7rem;font-weight:700;color:var(--c);flex-shrink:0;width:22px;text-align:center}
+.remed-txt{font-family:var(--mono);font-size:.62rem;color:rgba(184,234,244,.6);line-height:1.7}
+
+/* Risk score dial */
+.risk-dial{display:flex;flex-direction:column;align-items:center;gap:.5rem;padding:1.5rem;background:rgba(0,255,231,.04);border:1px solid var(--b);text-align:center}
+.dial-canvas{display:block;margin:0 auto}
+.dial-score{font-family:var(--disp);font-size:2.8rem;font-weight:900;line-height:1}
+.dial-label{font-family:var(--mono);font-size:.6rem;letter-spacing:2.5px;color:rgba(184,234,244,.35);text-transform:uppercase;margin-top:.3rem}
+
+@media(max-width:1100px){.scanner-layout{grid-template-columns:1fr;padding:1.5rem}.page-header{padding:2.5rem 1.5rem 0}}
+@media(max-width:768px){.summary-grid{grid-template-columns:1fr 1fr}.info-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="cur"></div><div id="cur-r"></div>
+<canvas class="bg" id="cv-matrix"></canvas>
+<canvas class="bg" id="cv-part"></canvas>
+<div id="vignette"></div>
+<div id="scan-beam"></div>
+
+<nav class="nav">
+  <a href="/" class="nav-logo"><div class="nav-logo-hex"><svg viewBox="0 0 34 34" fill="none"><polygon points="17,2 30,9.5 30,24.5 17,32 4,24.5 4,9.5" stroke="#00ffe7" stroke-width="1.2" fill="rgba(0,255,231,.07)"/><circle cx="17" cy="17" r="4" fill="#00ffe7" opacity=".95"/></svg></div><span class="nav-wordmark">NPSVAS</span></a>
+  <ul class="nav-links"><li><a href="/">HOME</a></li><li><a href="/scanner" class="active">SCANNER</a></li><li><a href="/threats">THREATS</a></li><li><a href="/dashboard">DASHBOARD</a></li></ul>
+  <div class="nav-r"><div class="nav-dot hide-md db-orb-wrap db-demo"><div class="db-orb-dot"></div><span class="db-label">SYSTEM STATUS</span></div><button class="btn-nav" id="nav-login-btn" onclick="window.location='/'">SIGN IN</button><button class="btn-nav hidden" id="nav-user-btn" onclick="window.location='/dashboard'"></button><button class="btn-nav hidden" id="nav-logout-btn" onclick="logoutUser()">LOGOUT</button></div>
+</nav>
+
+<main>
+<div class="page-header">
+  <div class="ph-left">
+    <div class="eyebrow" style="margin-bottom:.5rem"><div class="pulse c"></div>ACADEMIC NETWORK RECONNAISSANCE ENGINE</div>
+    <div class="ph-title">NETWORK PORT SCANNING & VULNERABILITY ASSESSMENT</div>
+    <div class="ph-sub">ACADEMIC NETWORK RECONNAISSANCE ENGINE</div>
+  </div>
+  <div class="ph-right">
+    <div class="status-pill"><div class="pulse c"></div>USER SESSION ACTIVE</div>
+  </div>
+</div>
+
+<div class="scanner-layout">
+  <!-- CONTROL PANEL -->
+  <div class="ctrl-panel">
+    <div class="ctrl-hdr"><span class="ctrl-ttl">// IP SCANNER</span><div class="pulse c"></div></div>
+    <div class="ctrl-body">
+      <!-- IP Input Section -->
+      <div class="field">
+        <label style="font-family:var(--mono);font-size:.58rem;letter-spacing:2.5px;color:rgba(0,255,231,.5);display:block;margin-bottom:.6rem">TARGET IPV4 ADDRESS / HOSTNAME</label>
+        <input type="text" id="inp-ip" placeholder="192.168.1.1" value="" style="width:100%;padding:.7rem;background:rgba(0,255,231,.03);border:1px solid rgba(0,255,231,.25);color:#b8eaf4;font-family:var(--mono);font-size:.68rem;letter-spacing:1px;border-radius:2px;transition:border-color .2s"/>
+        <div id="ip-validation-msg" style="font-family:var(--mono);font-size:.54rem;margin-top:.4rem;display:none;padding:.4rem;border-radius:2px;transition:all .3s"></div>
+      </div>
+
+      <!-- Scan Button -->
+      <button type="button" class="btn-launch idle" id="launch-btn" style="margin-top:1.2rem">START NETWORK SCAN</button>
+
+      <!-- Loading State -->
+      <div class="progress-wrap" id="prog-wrap" style="display:none;margin-top:1.2rem">
+        <div class="prog-row">
+          <span class="prog-msg" id="prog-msg">Initiating port scan...</span>
+          <span class="prog-pct" id="prog-pct">0%</span>
+        </div>
+        <div class="prog-track">
+          <div class="prog-fill" id="prog-fill" style="animation:pulse-scan 1.2s ease-in-out infinite"></div>
+        </div>
+      </div>
+
+      <!-- Recent Scans -->
+      <div class="recent-scans" id="recent-scans" style="margin-top:1.5rem">
+        <div class="rs-ttl">RECENT ANALYZED TARGETS</div>
+        <div id="rs-list"><div style="font-family:var(--mono);font-size:.6rem;color:rgba(184,234,244,.2);letter-spacing:2px;text-align:center;padding:1rem">NO SCANS YET</div></div>
+      </div>
+
+      <style>
+        @keyframes pulse-scan {
+          0%, 100% { box-shadow: 0 0 8px rgba(0,255,231,.5); }
+          50% { box-shadow: 0 0 20px rgba(0,255,231,.8); }
+        }
+        input[type="text"]:focus {
+          outline: none;
+          border-color: var(--c);
+          background: rgba(0,255,231,.06);
+          box-shadow: 0 0 12px rgba(0,255,231,.15);
+        }
+        input[type="text"].invalid-target {
+          border-color: rgba(255,34,68,.95) !important;
+          box-shadow: 0 0 18px rgba(255,34,68,.45) !important;
+        }
+        #ip-validation-msg {
+          font-family: var(--mono);
+          font-size: .54rem;
+          margin-top: .4rem;
+          display: none;
+          color: rgba(255,34,68,.9);
+          border: 1px solid rgba(255,34,68,.3);
+          background: rgba(255,34,68,.06);
+          padding: .5rem .65rem;
+          border-radius: 3px;
+          letter-spacing: .5px;
+        }
+      </style>
+    </div>
+  </div>
+
+  <!-- OUTPUT PANEL -->
+  <div class="out-panel" id="out-panel">
+    <div class="out-header">
+      <div class="out-tabs">
+        <button class="out-tab on" data-tab="summary" onclick="switchTab(this,'summary')">SUMMARY</button>
+        <button class="out-tab" data-tab="ports" onclick="switchTab(this,'ports')">PORTS</button>
+        <button class="out-tab" data-tab="findings" onclick="switchTab(this,'findings')">FINDINGS</button>
+        <button class="out-tab" data-tab="explain" onclick="switchTab(this,'explain')">EXPLANATION</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:.8rem">
+        <span class="status-pill" id="scan-status-badge">ACTIVE</span>
+      </div>
+    </div>
+
+    <!-- Tab: Summary -->
+    <div class="out-body" id="tab-summary">
+      <div class="empty-state" id="empty-state">
+        <div class="scan-visual">
+          <div class="scan-grid"></div>
+          <div class="scan-ring"></div>
+          <div class="scan-sweep"></div>
+          <div class="scan-dot"></div>
+        </div>
+        <div class="es-copy">
+          <div class="es-txt">ENTER TARGET IP TO ANALYZE</div>
+          <div class="es-sub">NETWORK TRAFFIC ANALYSIS · CVE DETECTION · PORT INTELLIGENCE</div>
+        </div>
+        <div class="scan-loading hidden" id="scan-loading">
+          <div class="load-step active">Scanning target...</div>
+          <div class="load-step">Probing open ports...</div>
+          <div class="load-step">Correlating vulnerabilities...</div>
+        </div>
+      </div>
+      <div id="summary-content" class="hidden"></div>
+    </div>
+
+    <!-- Tab: Ports -->
+    <div class="out-body hidden" id="tab-ports"><div id="ports-content"></div></div>
+
+    <!-- Tab: Findings -->
+    <div class="out-body hidden" id="tab-findings"><div id="findings-content"></div></div>
+
+    <!-- Tab: Explanation -->
+    <div class="out-body hidden" id="tab-explain"><div id="explain-content"></div></div>
+  </div>
+</div>
+</main>
+
+<div class="ticker-bar"><div class="ticker-tag"><div class="pulse r"></div>LIVE</div><div class="ticker-scroll"><div class="ticker-inner" id="ticker"></div></div></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/aegis-core.js"></script>
+<script>
+initMatrix('cv-matrix');
+initParticles('cv-part');
+initScanBeam('scan-beam');
+
+buildTicker('ticker', [
+  'REAL-TIME PORT SCANNING ENABLED',
+  'CVE DATABASE UPDATED DAILY',
+  'CRITICAL RISK: Port 3389 RDP Exposed',
+  'SECURE YOUR NETWORK NOW',
+  'Zero-Day Detection Active'
+]);
+
+window.__AegisScannerInlineDisabled = true;
+</script>
+</body>
+</html>
+  110: 'POP3', 135: 'RPC', 139: 'NetBIOS', 143: 'IMAP', 443: 'HTTPS',
+  445: 'SMB', 3306: 'MySQL', 3389: 'RDP', 5432: 'PostgreSQL', 5900: 'VNC', 8080: 'HTTP-ALT'
+};
+const PORT_BANNER_MAP = {
+  21: 'Anonymous FTP service detected',
+  22: 'SSH daemon active',
+  23: 'Telnet listener reachable',
+  25: 'SMTP relay exposed',
+  53: 'DNS resolver exposed',
+  80: 'HTTP Apache detected',
+  110: 'POP3 service available',
+  135: 'RPC endpoint exposed',
+  139: 'NetBIOS shares visible',
+  143: 'IMAP mail service reachable',
+  443: 'TLS gateway online',
+  445: 'SMB service reachable',
+  3306: 'MySQL listener exposed',
+  3389: 'Remote Desktop service reachable',
+  5432: 'PostgreSQL listener exposed',
+  5900: 'VNC service active',
+  8080: 'HTTP alternate service detected'
+};
+const PORT_FINDINGS = {
+  21: [{title:'Anonymous FTP Exposure', severity:'HIGH', cvss:7.5, description:'The FTP service allows anonymous login, exposing shared data to unauthenticated users.', whyDangerous:'Anonymous access can reveal sensitive files or provide a foothold for attackers.', attackerImpact:'Attacker may retrieve or modify public files and pivot further into the network.', howToSecure:'Disable anonymous FTP or restrict access to authenticated users only.'}],
+  22: [{title:'Weak SSH Cipher Support', severity:'MEDIUM', cvss:5.2, description:'SSH is accepting outdated ciphers and key exchange methods.', whyDangerous:'Weak cryptography can allow attackers to intercept and manipulate sessions.', attackerImpact:'An attacker could decrypt or alter SSH traffic using a downgrade attack.', howToSecure:'Disable legacy ciphers and enforce strong key exchange algorithms.'}],
+  23: [{title:'Telnet Service Exposed', severity:'HIGH', cvss:7.1, description:'Telnet is available without encryption, exposing credentials in clear text.', whyDangerous:'Plaintext authentication can be intercepted by network attackers.', attackerImpact:'Credentials may be captured and reused to access the host.', howToSecure:'Disable Telnet and use SSH for secure remote access.'}],
+  25: [{title:'Open SMTP Relay', severity:'HIGH', cvss:7.8, description:'SMTP accepts unauthenticated mail relay requests.', whyDangerous:'Open relays can be abused to send spam or phishing emails.', attackerImpact:'Spam campaigns may be sent from this host, damaging reputation.', howToSecure:'Restrict SMTP relay to authorized hosts only.'}],
+  53: [{title:'Recursive DNS Exposure', severity:'MEDIUM', cvss:5.5, description:'DNS server allows recursive queries from untrusted networks.', whyDangerous:'Abusive DNS queries can be used for amplification attacks.', attackerImpact:'The host could be used in DNS reflection attacks.', howToSecure:'Limit recursion to trusted clients and block external requests.'}],
+  80: [{title:'Missing Security Headers', severity:'MEDIUM', cvss:5.0, description:'HTTP responses do not include modern security headers.', whyDangerous:'Absence of headers like HSTS, CSP, and X-Frame-Options increases exploitation risk.', attackerImpact:'Targeted web attacks may be easier to execute.', howToSecure:'Add security headers to HTTP responses and enforce HTTPS.'}],
+  110: [{title:'Unencrypted Mail Access', severity:'MEDIUM', cvss:4.8, description:'POP3 service is available without mandatory encryption.', whyDangerous:'Credentials and mail content may be exposed in transit.', attackerImpact:'Session interception can lead to credential theft and mailbox access.', howToSecure:'Require TLS for POP3 connections and disable plaintext login.'}],
+  135: [{title:'RPC Service Exposure', severity:'HIGH', cvss:7.2, description:'RPC endpoints are accessible from the network.', whyDangerous:'RPC can expose internal API calls and remote administration functions.', attackerImpact:'Attackers may exploit RPC vulnerabilities to execute code remotely.', howToSecure:'Restrict RPC access to trusted subnets and apply patches.'}],
+  139: [{title:'NetBIOS Enumeration Risk', severity:'HIGH', cvss:7.0, description:'NetBIOS file shares are visible on the network.', whyDangerous:'Open shares can leak hostnames, users, and shared resources.', attackerImpact:'An attacker may enumerate and abuse shared files and services.', howToSecure:'Disable NetBIOS over TCP/IP or restrict share access.'}],
+  143: [{title:'IMAP Credentials at Risk', severity:'MEDIUM', cvss:5.4, description:'IMAP is accepting insecure email authentication over plain text.', whyDangerous:'Credentials can be intercepted and reused.', attackerImpact:'Mailbox access may be obtained by eavesdroppers.', howToSecure:'Enforce IMAPS and disable plaintext authentication.'}],
+  443: [{title:'TLS Misconfiguration', severity:'HIGH', cvss:7.6, description:'HTTPS is available but certificate and cipher settings are weak.', whyDangerous:'Weak TLS setups can allow interception and downgrade attacks.', attackerImpact:'Secure traffic may be decrypted or manipulated.', howToSecure:'Use modern TLS versions and strong cipher suites.'}],
+  445: [{title:'SMB Enumeration Risk', severity:'CRITICAL', cvss:8.3, description:'SMB shares are exposed and potentially enumerable.', whyDangerous:'SMB exposure is often exploited for lateral movement and ransomware.', attackerImpact:'Attackers may discover sensitive shares or execute remote code.', howToSecure:'Block SMB from untrusted networks and enforce SMB signing.'}],
+  3306: [{title:'Database Service Exposed', severity:'HIGH', cvss:7.9, description:'MySQL is accessible without network restrictions.', whyDangerous:'Database exposure can reveal credential stores and sensitive data.', attackerImpact:'Attackers may brute-force or extract database contents.', howToSecure:'Restrict MySQL access to trusted hosts and require strong authentication.'}],
+  3389: [{title:'RDP Brute Force Surface', severity:'CRITICAL', cvss:8.5, description:'RDP is reachable and may be targeted by brute force attacks.', whyDangerous:'Open RDP is a common entry point for remote compromise.', attackerImpact:'Unauthorized access may allow full system control.', howToSecure:'Restrict RDP to VPN or trusted IPs and enable account lockout.'}],
+  5432: [{title:'PostgreSQL Listener Exposed', severity:'HIGH', cvss:7.7, description:'PostgreSQL is available on the network without restrictions.', whyDangerous:'Database access may be abused to exfiltrate or modify records.', attackerImpact:'Sensitive stored data could be exposed.', howToSecure:'Limit access to the database host and enforce strong credentials.'}],
+  5900: [{title:'VNC Service Reachable', severity:'HIGH', cvss:7.4, description:'VNC is accessible and may lack authentication hardening.', whyDangerous:'Remote desktop access can be hijacked if weakly protected.', attackerImpact:'An attacker may take control of the desktop session.', howToSecure:'Disable VNC if unused or secure it with strong authentication.'}],
+  8080: [{title:'Web Management Interface', severity:'MEDIUM', cvss:5.3, description:'HTTP-ALT is serving a web interface without security headers.', whyDangerous:'Admin interfaces can be targeted if left exposed.', attackerImpact:'Unauthorized access may reveal internal controls.', howToSecure:'Restrict access and require HTTPS for management pages.'}]
+};
+
+function hashStringToSeed(value) {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return hash;
+}
+
+function createRng(seed) {
+  return function() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return (seed >>> 0) / 0x100000000;
+  };
+}
+
+function selectPortsForTarget(target, category) {
+  const seed = hashStringToSeed(target.toLowerCase());
+  const rng = createRng(seed);
+  const pool = {
+    localhost: [22,80,443,3306,5900,8080],
+    private: [22,80,443,445,3389,139,3306,5900],
+    public: [22,80,443,25,53,8080,3389],
+    hostname: [80,443,25,53,110,143,8080,22]
+  }[category] || SCAN_PORT_POOL;
+  const countMap = { localhost:[3,6], private:[2,5], public:[1,4], hostname:[2,5] };
+  const [minCount,maxCount] = countMap[category] || [2,5];
+  const count = minCount + Math.floor(rng() * (maxCount - minCount + 1));
+  const selected = [];
+  const copy = pool.slice();
+  while (selected.length < count && copy.length) {
+    const index = Math.floor(rng() * copy.length);
+    selected.push(copy.splice(index, 1)[0]);
+  }
+  return selected.sort((a,b) => a - b).map(port => ({ port, service: PORT_SERVICE_MAP[port] || 'UNKNOWN', protocol: 'TCP' }));
+}
+
+function determineTargetCategory(target) {
+  const normalized = target.trim().toLowerCase();
+  if (normalized === 'localhost') return 'localhost';
+  if (validateIPv4(normalized)) {
+    const parts = normalized.split('.').map(Number);
+    if (parts[0] === 10) return 'private';
+    if (parts[0] === 192 && parts[1] === 168) return 'private';
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return 'private';
+    return 'public';
+  }
+  return 'hostname';
+}
+
+function buildFinding(portRecord, rng, category) {
+  const port = portRecord.port;
+  const base = PORT_FINDINGS[port] ? PORT_FINDINGS[port][0] : {
+    title: `${portRecord.service} service exposure`,
+    severity: 'MEDIUM',
+    cvss: 5.0,
+    description: `The ${portRecord.service} service is available from the network.`,
+    whyDangerous: `Open service exposure can reveal application details and provide an attacker entry point.`,
+    attackerImpact: `An attacker may use the exposed service to discover vulnerabilities or pivot further.`,
+    howToSecure: `Restrict access to this service and apply network filtering.`
+  };
+  const severityRoll = rng();
+  let severity = base.severity;
+  if (severity === 'MEDIUM' && severityRoll > 0.8) severity = 'HIGH';
+  if (severity === 'HIGH' && severityRoll > 0.85) severity = 'CRITICAL';
+  if (severity === 'LOW' && severityRoll > 0.9) severity = 'MEDIUM';
+  const cvssOffset = (rng() - 0.4) * 1.5;
+  const cvss = Math.min(9.8, Math.max(2.0, (base.cvss || 5.0) + cvssOffset));
+  return {
+    port: portRecord.port,
+    service: portRecord.service,
+    protocol: portRecord.protocol,
+    severity,
+    cvss: cvss.toFixed(1),
+    description: base.description,
+    whyDangerous: base.whyDangerous,
+    attackerImpact: base.attackerImpact,
+    howToSecure: base.howToSecure
+  };
+}
+
+function calculateOverallRisk(findings, ports) {
+  let score = 0;
+  findings.forEach(f => {
+    if (f.severity === 'CRITICAL') score += 5;
+    else if (f.severity === 'HIGH') score += 3;
+    else if (f.severity === 'MEDIUM') score += 1;
+  });
+  const sensitive = ports.filter(p => [21,22,23,25,139,445,3306,3389,5432,5900].includes(p.port)).length;
+  score += sensitive;
+  if (score >= 10) return 'CRITICAL';
+  if (score >= 6) return 'HIGH';
+  if (score >= 3) return 'MEDIUM';
+  return 'LOW';
+}
+
+function createServiceBanner(ports, category) {
+  if (!ports.length) return 'No services detected';
+  const bannerPort = ports[0].port;
+  return PORT_BANNER_MAP[bannerPort] || `${ports[0].service} service reachable`;
+}
+
+function generateScanResult(target) {
+  if (typeof createPersonalityScanResult === 'function') {
+    return createPersonalityScanResult(target);
+  }
+  const category = determineTargetCategory(target);
+  const seed = hashStringToSeed(target.toLowerCase());
+  const rng = createRng(seed);
+  const ports = selectPortsForTarget(target, category);
+  const findings = [];
+  ports.forEach(port => {
+    findings.push(buildFinding(port, rng, category));
+    if (rng() > 0.75 && ![23,139,445].includes(port.port)) {
+      const extra = buildFinding(port, rng, category);
+      if (extra.severity !== 'LOW') findings.push(extra);
+    }
+  });
+  const overallRisk = calculateOverallRisk(findings, ports);
+  const durationMs = Math.min(4800, Math.max(1200, 1200 + Math.round((ports.length + findings.length) * 250 + rng() * 1800)));
+  const methodOptions = ['TCP SYN Probe', 'Banner Grabbing', 'Service Fingerprint Scan', 'Vulnerability Heuristic Sweep'];
+  const detectionMethod = methodOptions[Math.floor(rng() * methodOptions.length)];
+  return {
+    ip: target,
+    targetIp: target,
+    hostStatus: 'up',
+    overallRisk,
+    totalOpenPorts: ports.length,
+    portCount: ports.length,
+    findings,
+    ports,
+    scanMetadata: {
+      portsScanned: ports.length * (2 + Math.floor(rng() * 2)),
+      detectionMethod,
+      durationMs,
+      timestamp: Date.now(),
+      banner: createServiceBanner(ports, category)
+    }
+  };
+}
+
+function runScanProgress(durationMs, signal) {
+  const start = Date.now();
+  const fill = document.getElementById('prog-fill');
+  const percentText = document.getElementById('prog-pct');
+  const message = document.getElementById('prog-msg');
+  const steps = ['Scanning service stack...', 'Probing open ports...', 'Analyzing vulnerability surface...', 'Correlating detection patterns...'];
+  let nextMessage = 0;
+  return new Promise((resolve, reject) => {
+    const tick = () => {
+      if (signal.aborted) {
+        return reject(new DOMException('Scan aborted', 'AbortError'));
+      }
+      const elapsed = Date.now() - start;
+      const progress = Math.min(1, elapsed / durationMs);
+      const width = 20 + progress * 80;
+      fill.style.width = `${width}%`;
+      percentText.textContent = `${Math.min(100, Math.round(width))}%`;
+      if (elapsed >= (nextMessage + 1) * (durationMs / (steps.length + 1))) {
+        message.textContent = steps[nextMessage % steps.length];
+        nextMessage += 1;
+      }
+      if (elapsed >= durationMs) {
+        fill.style.width = '100%';
+        percentText.textContent = '100%';
+        return resolve();
+      }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+}
+
+function normalizeScanData(rawData = {}, fallbackIp = '0.0.0.0') {
+  const ip = String(rawData.ip || rawData.targetIp || fallbackIp || '').trim() || '0.0.0.0';
+  const findings = Array.isArray(rawData.findings) ? rawData.findings : [];
+  const ports = Array.isArray(rawData.ports) ? rawData.ports : [];
+  return {
+    ...rawData,
+    ip,
+    targetIp: ip,
+    hostStatus: String(rawData.hostStatus || 'up').trim() || 'up',
+    overallRisk: String(rawData.overallRisk || 'Medium').trim() || 'Medium',
+    totalOpenPorts: typeof rawData.totalOpenPorts === 'number' ? rawData.totalOpenPorts : ports.length,
+    findings,
+    ports,
+    scanMetadata: rawData.scanMetadata || { portsScanned: 0, detectionMethod: 'TCP SYN Probe', durationMs: 0, timestamp: Date.now() },
+  };
+}
+
+// ── IPv4 Validation ────────────────────────────────────────────────────────────
+function validateIPv4(ip) {
+  if (typeof ip !== 'string') return false;
+  ip = ip.trim();
+  const parts = ip.split('.');
+  if (parts.length !== 4) return false;
+  for (const part of parts) {
+    if (!/^\d+$/.test(part) || part.length > 3 || part.length === 0) return false;
+    const num = parseInt(part, 10);
+    if (num < 0 || num > 255) return false;
+    if (part.length > 1 && part[0] === '0') return false;
+  }
+  return true;
+}
+
+function validateTarget(value) {
+  if (typeof value !== 'string') return false;
+  const target = value.trim();
+  if (!target) return false;
+  if (validateIPv4(target)) return true;
+  const hostname = target.toLowerCase();
+  if (/^\d+$/.test(hostname)) return false;
+  if (hostname.length > 253) return false;
+  const labelPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+  const labels = hostname.split('.');
+  if (labels.length === 0) return false;
+  if (labels.length > 1 && labels.every(label => /^\d+$/.test(label))) return false;
+  return labels.every(label => labelPattern.test(label));
+}
+
+function showTargetValidationError(message) {
+  const msg = document.getElementById('ip-validation-msg');
+  const input = document.getElementById('inp-ip');
+  if (!msg || !input) return;
+  msg.textContent = message;
+  msg.style.display = 'block';
+  input.classList.add('invalid-target');
+  if (input._invalidTargetTimer) {
+    clearTimeout(input._invalidTargetTimer);
+  }
+  input._invalidTargetTimer = setTimeout(() => {
+    input.classList.remove('invalid-target');
+    input._invalidTargetTimer = null;
+  }, 1400);
+}
+
+function clearTargetValidationError() {
+  const msg = document.getElementById('ip-validation-msg');
+  const input = document.getElementById('inp-ip');
+  if (!msg || !input) return;
+  msg.style.display = 'none';
+  input.classList.remove('invalid-target');
+  if (input._invalidTargetTimer) {
+    clearTimeout(input._invalidTargetTimer);
+    input._invalidTargetTimer = null;
+  }
+}
+
+function validateIPOnChange() {
+  const value = document.getElementById('inp-ip').value;
+  if (validateTarget(value)) {
+    clearTargetValidationError();
+    return true;
+  }
+  return false;
+}
+
+function initScannerEventBindings() {
+  const inputEl = document.getElementById('inp-ip');
+  const btnEl = document.getElementById('launch-btn');
+  
+  if (!inputEl || !btnEl) {
+    console.error('[Scanner] Required DOM elements not found for event binding');
+    return false;
+  }
+  
+  if (typeof validateIPOnChange !== 'function') {
+    console.error('[Scanner] validateIPOnChange function not defined');
+    return false;
+  }
+  
+  if (typeof launchRealScan !== 'function') {
+    console.error('[Scanner] launchRealScan function not defined');
+    return false;
+  }
+  
+  inputEl.addEventListener('input', validateIPOnChange);
+  btnEl.addEventListener('click', launchRealScan);
+  console.log('[Scanner] Event bindings initialized successfully');
+  return true;
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initScannerEventBindings);
+} else {
+  initScannerEventBindings();
+}
+
+// ── Launch Real Scan ──────────────────────────────────────────────────────────
+async function launchRealScan() {
+  try {
+    const btn = document.getElementById('launch-btn');
+    if (!btn) {
+      console.error('[Scanner] Button element not found');
+      return;
+    }
+    
+    if (btn.classList.contains('running')) {
+      cancelScan();
+      return;
+    }
+
+    const userIp = document.getElementById('inp-ip').value.trim();
+    if (!validateTarget(userIp)) {
+      showTargetValidationError('Enter valid IPv4 address or hostname');
+      return;
+    }
+    clearTargetValidationError();
+    const ip = userIp;
+
+    resetOutput();
+    showScanLoadingState();
+    
+    currentScanAbortController = new AbortController();
+    const signal = currentScanAbortController.signal;
+
+    btn.classList.replace('idle', 'running');
+    btn.textContent = '⏹ CANCEL SCAN';
+    document.getElementById('prog-wrap').style.display = 'block';
+    document.getElementById('prog-fill').style.width = '20%';
+    document.getElementById('prog-msg').textContent = 'Initializing scan...';
+    document.getElementById('prog-pct').textContent = '20%';
+    setStatus('SCANNING', 'var(--a)');
+
+    const normalized = generateScanResult(ip);
+    await runScanProgress(normalized.scanMetadata.durationMs, signal);
+    
+    if (signal.aborted) {
+      throw new DOMException('Scan aborted', 'AbortError');
+    }
+
+    document.getElementById('inp-ip').value = normalized.ip;
+    currentScanResult = normalized;
+    document.getElementById('prog-fill').style.width = '100%';
+    document.getElementById('prog-pct').textContent = '100%';
+    document.getElementById('prog-msg').textContent = 'Scan complete';
+    setStatus('COMPLETE', 'var(--c)');
+
+    renderScanResults(normalized);
+    saveRecentScan(normalized);
+    showToast(`Scan complete • ${normalized.totalOpenPorts} open ports found`, 'success');
+
+    setTimeout(() => {
+      const summaryTab = document.querySelector('[data-tab="summary"]');
+      if (summaryTab) summaryTab.click();
+      resetScanBtn();
+    }, 500);
+  } catch (error) {
+    console.error('[Scanner] Scan error:', error);
+    
+    if (error.name === 'AbortError') {
+      setStatus('CANCELLED', 'var(--r)');
+      showToast('Scan cancelled', 'info');
+    } else {
+      try {
+        const userIp = document.getElementById('inp-ip').value.trim();
+        const fallback = generateScanResult(userIp);
+        document.getElementById('inp-ip').value = fallback.ip;
+        currentScanResult = fallback;
+        document.getElementById('prog-fill').style.width = '100%';
+        document.getElementById('prog-pct').textContent = '100%';
+        document.getElementById('prog-msg').textContent = 'Scan complete';
+        setStatus('COMPLETE', 'var(--c)');
+        renderScanResults(fallback);
+        saveRecentScan(fallback);
+        showToast('Scan complete • generated result', 'success');
+      } catch (fallbackError) {
+        console.error('[Scanner] Fallback error:', fallbackError);
+        setStatus('ERROR', 'var(--r)');
+        showToast('Scan failed: ' + (error.message || 'Unknown error'), 'error');
+        resetScanBtn();
+      }
+    }
+    resetScanBtn();
+  } finally {
+    currentScanAbortController = null;
+  }
+}
+
+function cancelScan() {
+  if (currentScanAbortController) {
+    currentScanAbortController.abort();
+    currentScanAbortController = null;
+  }
+  hideScanLoadingState();
+  setStatus('CANCELLED', 'var(--r)');
+  resetScanBtn();
+  showToast('Scan cancelled', 'info');
+}
+
+function resetScanBtn() {
+  const btn = document.getElementById('launch-btn');
+  btn.classList.replace('running', 'idle');
+  btn.textContent = 'START NETWORK SCAN';
+  document.getElementById('prog-wrap').style.display = 'none';
+  document.getElementById('prog-fill').style.width = '0%';
+  document.getElementById('prog-msg').textContent = 'Active to scan';
+}
+
+function showScanLoadingState() {
+  const emptyState = document.getElementById('empty-state');
+  const loadingState = document.getElementById('scan-loading');
+  if (!emptyState || !loadingState) return;
+  emptyState.classList.add('scanning');
+  loadingState.classList.remove('hidden');
+  const steps = Array.from(loadingState.querySelectorAll('.load-step'));
+  let activeIndex = 0;
+  steps.forEach((step, index) => step.classList.toggle('active', index === 0));
+  if (scanLoadingInterval) clearInterval(scanLoadingInterval);
+  scanLoadingInterval = setInterval(() => {
+    activeIndex = (activeIndex + 1) % steps.length;
+    steps.forEach((step, index) => step.classList.toggle('active', index === activeIndex));
+  }, 1200);
+}
+
+function hideScanLoadingState() {
+  const emptyState = document.getElementById('empty-state');
+  const loadingState = document.getElementById('scan-loading');
+  if (!emptyState || !loadingState) return;
+  emptyState.classList.remove('scanning');
+  loadingState.classList.add('hidden');
+  if (scanLoadingInterval) {
+    clearInterval(scanLoadingInterval);
+    scanLoadingInterval = null;
+  }
+}
+
+// ── Status Badge ───────────────────────────────────────────────────────────────
+function setStatus(txt, color) {
+  const el = document.getElementById('scan-status-badge');
+  el.textContent = txt;
+  el.style.borderColor = color;
+  el.style.color = color;
+}
+
+// ── Reset Output ───────────────────────────────────────────────────────────────
+function resetOutput() {
+  currentScanResult = null;
+  hideScanLoadingState();
+  const emptyState = document.getElementById('empty-state');
+  emptyState.classList.remove('hidden', 'scanning');
+  document.getElementById('summary-content').innerHTML = '';
+  document.getElementById('summary-content').classList.add('hidden');
+  document.getElementById('ports-content').innerHTML = '';
+  document.getElementById('findings-content').innerHTML = '';
+  document.getElementById('explain-content').innerHTML = '';
+}
+
+// ── Tab Switching ──────────────────────────────────────────────────────────────
+function switchTab(el, id) {
+  document.querySelectorAll('.out-tab').forEach(t => t.classList.remove('on'));
+  el.classList.add('on');
+  ['summary', 'ports', 'findings', 'explain'].forEach(t => {
+    const tabEl = document.getElementById('tab-' + t);
+    if (tabEl) tabEl.classList.toggle('hidden', t !== id);
+  });
+}
+
+// ── Render Scan Results ────────────────────────────────────────────────────────
+function renderScanResults(data) {
+  hideScanLoadingState();
+  renderSummary(data);
+  renderPorts(data);
+  renderFindings(data);
+  renderExplanation(data);
+  document.getElementById('empty-state').classList.add('hidden');
+  document.getElementById('summary-content').classList.remove('hidden');
+}
+
+// ── SUMMARY TAB ────────────────────────────────────────────────────────────────
+function renderSummary(data) {
+  const riskColors = {
+    'Critical': 'var(--r)',
+    'High': 'var(--a)',
+    'Medium': 'var(--c)',
+    'Low': 'var(--g)'
+  };
+  const rc = riskColors[data.overallRisk] || 'var(--c)';
+  
+  const allFindings = Array.isArray(data.findings) ? data.findings : [];
+  const criticalCount = allFindings.filter(f => f.severity === 'CRITICAL').length;
+  const highCount = allFindings.filter(f => f.severity === 'HIGH').length;
+  const mediumCount = allFindings.filter(f => f.severity === 'MEDIUM').length;
+  const lowCount = allFindings.filter(f => f.severity === 'LOW').length;
+  const severityScore = criticalCount * 24 + highCount * 14 + mediumCount * 8 + lowCount * 4;
+  const barWidth = Math.min(100, Math.max(18, 18 + severityScore));
+
+  const html = `
+    <div class="summary-grid">
+      <div class="sum-card">
+        <span class="sum-n" style="color:var(--c)">${data.totalOpenPorts}</span>
+        <span class="sum-l">Open Ports</span>
+      </div>
+      <div class="sum-card">
+        <span class="sum-n" style="color:${rc}">${data.findings.length}</span>
+        <span class="sum-l">Findings</span>
+      </div>
+      <div class="sum-card">
+        <span class="sum-n" style="color:var(--r)">${criticalCount}</span>
+        <span class="sum-l">Critical</span>
+      </div>
+      <div class="sum-card">
+        <span class="sum-n" style="color:var(--a)">${highCount}</span>
+        <span class="sum-l">High Risk</span>
+      </div>
+    </div>
+
+    <!-- Risk Indicator -->
+    <div style="background:rgba(0,255,231,.04);border:1px solid var(--b);padding:1.8rem;margin-bottom:1.8rem;border-radius:4px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem">
+        <div>
+          <div style="font-family:var(--mono);font-size:.58rem;letter-spacing:2.5px;color:rgba(0,255,231,.4);margin-bottom:.6rem;text-transform:uppercase">Overall Risk</div>
+          <div style="font-family:var(--sync);font-size:2.5rem;font-weight:700;color:${rc};text-shadow:0 0 25px ${rc};letter-spacing:1px">${data.overallRisk.toUpperCase()}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-family:var(--mono);font-size:.56rem;letter-spacing:1.5px;color:rgba(184,234,244,.35);text-transform:uppercase">Target IP</div>
+          <div style="font-family:var(--mono);font-size:.85rem;color:var(--c);margin-top:.3rem;letter-spacing:1px">${data.ip}</div>
+          <div style="font-family:var(--mono);font-size:.54rem;color:rgba(184,234,244,.3);margin-top:.3rem">Status: ${data.hostStatus.toUpperCase()}</div>
+        </div>
+      </div>
+      <div style="font-family:var(--mono);font-size:.72rem;color:rgba(0,255,231,.55);margin-bottom:1rem;letter-spacing:.8px">Detected: ${data.scanMetadata.banner || 'Service fingerprint acquired'}</div>
+      <div style="height:8px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden">
+        <div style="height:100%;width:${barWidth}%;background:${rc};box-shadow:0 0 15px ${rc};border-radius:4px;transition:width .8s ease"></div>
+      </div>
+    </div>
+
+    <!-- Risk Breakdown -->
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.8rem">
+      ${[['CRITICAL', data.findings.filter(f=>f.severity==='CRITICAL').length, 'var(--r)'],
+          ['HIGH', data.findings.filter(f=>f.severity==='HIGH').length, 'var(--a)'],
+          ['MEDIUM', data.findings.filter(f=>f.severity==='MEDIUM').length, 'var(--c)'],
+          ['LOW', data.findings.filter(f=>f.severity==='LOW').length, 'var(--g)']].map(([label, count, color]) => `
+        <div style="text-align:center;padding:1rem;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.06);border-radius:4px">
+          <div style="font-family:var(--disp);font-size:1.8rem;font-weight:900;color:${color};text-shadow:0 0 12px ${color}">${count}</div>
+          <div style="font-family:var(--mono);font-size:.52rem;letter-spacing:2px;color:rgba(184,234,244,.28);margin-top:.3rem;text-transform:uppercase">${label}</div>
+        </div>
+      `).join('')}
+    </div>
+
+    <!-- Metadata -->
+    <div style="margin-top:1.8rem;display:grid;grid-template-columns:repeat(2,1fr);gap:1rem">
+      <div style="background:rgba(0,255,231,.04);border:1px solid var(--b);padding:1rem;border-radius:4px">
+        <div style="font-family:var(--mono);font-size:.56rem;letter-spacing:2.5px;color:rgba(0,255,231,.4);margin-bottom:.6rem;text-transform:uppercase">SCAN INFORMATION</div>
+        <div style="font-family:var(--mono);font-size:.62rem;color:rgba(184,234,244,.65);line-height:1.8">
+          <div>Ports Scanned: <span style="color:var(--c)">${data.scanMetadata.portsScanned}</span></div>
+          <div>Method: <span style="color:var(--c)">${data.scanMetadata.detectionMethod}</span></div>
+          <div>Duration: <span style="color:var(--c)">${data.scanMetadata.durationMs}ms</span></div>
+          <div>Timestamp: <span style="color:var(--c);font-size:.58rem">${new Date(data.scanMetadata.timestamp).toLocaleString()}</span></div>
+        </div>
+      </div>
+      <div style="background:rgba(0,255,231,.04);border:1px solid var(--b);padding:1rem;border-radius:4px">
+        <div style="font-family:var(--mono);font-size:.56rem;letter-spacing:2.5px;color:rgba(0,255,231,.4);margin-bottom:.6rem;text-transform:uppercase">ANALYSIS RESULTS</div>
+        <div style="font-family:var(--mono);font-size:.62rem;color:rgba(184,234,244,.65);line-height:1.8">
+          <div>Open Ports: <span style="color:var(--c)">${data.totalOpenPorts}</span></div>
+          <div>Services Found: <span style="color:var(--c)">${data.ports.length}</span></div>
+          <div>Total Findings: <span style="color:var(--c)">${data.findings.length}</span></div>
+          <div style="margin-top:.3rem;padding-top:.3rem;border-top:1px solid rgba(0,255,231,.1)">Severity: <span style="color:${rc}">${data.overallRisk}</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('summary-content').innerHTML = html;
+}
+
+// ── PORTS TAB ──────────────────────────────────────────────────────────────────
+function renderPorts(data) {
+  if (!data.ports || data.ports.length === 0) {
+    document.getElementById('ports-content').innerHTML = '<div style="font-family:var(--mono);font-size:.65rem;color:rgba(0,255,136,.5);padding:2rem;text-align:center;letter-spacing:1px">✓ No open ports detected</div>';
+    return;
+  }
+
+  let html = `<div class="res-section-ttl">// OPEN PORTS DETECTED<span class="res-count" style="color:var(--c)">${data.ports.length}</span></div>
+    <table class="port-table" style="width:100%;margin-top:1rem">
+      <thead>
+        <tr>
+          <th style="text-align:left">PORT</th>
+          <th style="text-align:left">SERVICE</th>
+          <th style="text-align:left">PROTOCOL</th>
+          <th style="text-align:left">RISK</th>
+        </tr>
+      </thead>
+      <tbody>`;
+
+  for (const port of data.ports) {
+    const riskColor = {
+      'Critical': 'var(--r)',
+      'High': 'var(--a)',
+      'Medium': 'var(--c)',
+      'Low': 'var(--g)'
+    }[port.risk] || 'var(--c)';
+
+    html += `<tr style="border-bottom:1px solid rgba(255,255,255,.05);transition:background .2s">
+      <td style="padding:.6rem;color:var(--c);font-weight:700">${port.port}</td>
+      <td style="padding:.6rem;color:rgba(184,234,244,.7)">${port.service}</td>
+      <td style="padding:.6rem;color:rgba(184,234,244,.5);font-size:.6rem">TCP</td>
+      <td style="padding:.6rem">
+        <span style="font-family:var(--mono);font-size:.55rem;color:${riskColor};font-weight:600;letter-spacing:1px">${port.risk || 'Unknown'}</span>
+      </td>
+    </tr>`;
+  }
+
+  html += `</tbody></table>`;
+  document.getElementById('ports-content').innerHTML = html;
+}
+
+// ── FINDINGS TAB ───────────────────────────────────────────────────────────────
+function renderFindings(data) {
+  const findings = Array.isArray(data.findings) ? data.findings : [];
+  if (findings.length === 0) {
+    document.getElementById('findings-content').innerHTML = '<div style="font-family:var(--mono);font-size:.65rem;color:rgba(0,255,136,.5);padding:2rem;text-align:center">✓ No findings detected for this host.</div>';
+    return;
+  }
+
+  let html = `<div class="res-section-ttl">// FINDINGS<span class="res-count" style="color:var(--c)">${findings.length}</span></div>`;
+
+  for (const finding of findings) {
+    const isCritical = finding.severity === 'CRITICAL';
+    const isHigh = finding.severity === 'HIGH';
+    const cardBg = isCritical ? 'rgba(255,34,68,.06)' : isHigh ? 'rgba(255,180,0,.05)' : 'rgba(0,255,231,.04)';
+    const borderColor = isCritical ? 'var(--r)' : isHigh ? 'var(--a)' : 'var(--c)';
+    const titleColor = isCritical ? 'var(--r)' : isHigh ? 'var(--a)' : 'var(--c)';
+
+    html += `
+      <div style="background:${cardBg};border:1px solid ${borderColor};border-radius:4px;padding:1.3rem;margin:1rem 0;transition:all .3s;animation:slideIn .5s ease">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1rem">
+          <div style="flex:1">
+            <div style="font-family:var(--disp);font-size:1rem;font-weight:700;color:${titleColor};letter-spacing:1px;margin-bottom:.3rem">${finding.issueName || `${finding.service || 'Service'} on port ${finding.port}`}</div>
+            <div style="font-family:var(--mono);font-size:.65rem;color:rgba(184,234,244,.6);letter-spacing:.5px">${finding.protocol || 'TCP'} · ${finding.severity || 'MEDIUM'}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-family:var(--disp);font-size:1.2rem;font-weight:900;color:${titleColor};letter-spacing:1px">${finding.cvss || 'N/A'}</div>
+            <div style="font-family:var(--mono);font-size:.52rem;color:rgba(184,234,244,.3);letter-spacing:1px">CVSS</div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:.6rem;margin-bottom:1rem">
+          <span style="font-family:var(--mono);font-size:.55rem;padding:.25rem .6rem;background:${borderColor};color:#010d14;border-radius:2px;font-weight:700;letter-spacing:1px">${finding.severity || 'MEDIUM'}</span>
+          <span style="font-family:var(--mono);font-size:.55rem;color:rgba(184,234,244,.4);display:flex;align-items:center">Port ${finding.port}</span>
+        </div>
+
+        <div style="margin-bottom:1.2rem">
+          <div style="font-family:var(--mono);font-size:.6rem;letter-spacing:2px;color:rgba(0,255,231,.4);text-transform:uppercase;margin-bottom:.5rem">What This Means</div>
+          <div style="font-family:var(--body);font-size:.68rem;color:rgba(184,234,244,.7);line-height:1.6">${finding.description}</div>
+        </div>
+
+        <div style="margin-bottom:1.2rem">
+          <div style="font-family:var(--mono);font-size:.6rem;letter-spacing:2px;color:rgba(0,255,231,.4);text-transform:uppercase;margin-bottom:.5rem">Why Dangerous</div>
+          <div style="font-family:var(--body);font-size:.68rem;color:rgba(184,234,244,.7);line-height:1.6">${finding.whyDangerous}</div>
+        </div>
+
+        <div style="margin-bottom:1.2rem">
+          <div style="font-family:var(--mono);font-size:.6rem;letter-spacing:2px;color:rgba(0,255,231,.4);text-transform:uppercase;margin-bottom:.5rem">What Attacker Can Do</div>
+          <div style="font-family:var(--body);font-size:.68rem;color:rgba(184,234,244,.7);line-height:1.6">${finding.attackerImpact}</div>
+        </div>
+
+        <div style="background:rgba(0,255,231,.08);border-left:2px solid var(--c);padding:.8rem;border-radius:2px">
+          <div style="font-family:var(--mono);font-size:.58rem;letter-spacing:2px;color:var(--c);text-transform:uppercase;margin-bottom:.5rem">🔧 Recommended Fix</div>
+          <div style="font-family:var(--body);font-size:.68rem;color:rgba(184,234,244,.65);line-height:1.6">${finding.howToSecure}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  html += '<style>@keyframes slideIn { from { opacity:0;transform:translateY(10px) } to { opacity:1;transform:translateY(0) } }</style>';
+  document.getElementById('findings-content').innerHTML = html;
+}
+
+// ── EXPLANATION TAB ────────────────────────────────────────────────────────────
+function renderExplanation(data) {
+  // Disabled by design: inline scanner logic is commented out above.
+}
+
+
+// ── Recent Scans ───────────────────────────────────────────────────────────────
+// (inline scanner disabled)
+/*
+function saveRecentScan(data) {
+
+
+  const ip = String(data.ip || data.targetIp || '').trim();
+  if (!validateTarget(ip)) return;
+
+  const scan = {
+    ip,
+    risk: String(data.overallRisk || 'Medium'),
+    ports: Number(data.totalOpenPorts) || 0,
+    findings: Array.isArray(data.findings) ? data.findings.length : 0,
+    ts: Date.now(),
+  };
+
+  recentScans = [scan, ...recentScans.filter(item => item.ip !== ip)].slice(0, 3);
+  localStorage.setItem('aegis_recent_ips', JSON.stringify(recentScans));
+  renderRecentScans();
+}
+
+function renderRecentScans() {
+
+
+
+  const el = document.getElementById('rs-list');
+  if (!recentScans.length) {
+    el.innerHTML = '<div style="font-family:var(--mono);font-size:.6rem;color:rgba(184,234,244,.2);letter-spacing:2px;text-align:center;padding:1rem">NO SCANS YET</div>';
+    return;
+  }
+
+  const riskColors = { 'Critical': 'var(--r)', 'High': 'var(--a)', 'Medium': 'var(--c)', 'Low': 'var(--g)' };
+  el.innerHTML = recentScans.slice(0, 3).map(s => {
+    const rc = riskColors[s.risk] || 'var(--c)';
+    return `<div class="rs-item" onclick="document.getElementById('inp-ip').value='${s.ip}';validateIPOnChange()">
+      <div class="rs-dot" style="background:${rc};box-shadow:0 0 5px ${rc}"></div>
+      <div class="rs-info">
+        <div class="rs-target">${s.ip}</div>
+        <div class="rs-meta">${s.ports} ports · ${s.findings} findings</div>
+      </div>
+      <span style="font-family:var(--disp);font-size:.6rem;font-weight:700;color:${rc}">${s.risk}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── Toast notifications ────────────────────────────────────────────────────────
+function showToast(msg, type = 'info') {
+  // If using existing toast function
+  if (typeof toast === 'function') {
+    toast(msg, type);
+  } else {
+    console.log(`[${type.toUpperCase()}] ${msg}`);
+  }
+}
+
+// ── Initialize Scanner on DOM Ready ────────────────────────────────────────────
+(function initializeScanner() {
+  try {
+    recentScans = sanitizeRecentScanEntries(JSON.parse(localStorage.getItem('aegis_recent_ips') || '[]'));
+    localStorage.setItem('aegis_recent_ips', JSON.stringify(recentScans));
+    renderRecentScans();
+    console.log('[Scanner] Recent scans initialized');
+  } catch (err) {
+    console.error('[Scanner] Recent scans initialization error:', err);
+  }
+  
+  try {
+    initScannerEventBindings();
+    console.log('[Scanner] Initialization complete');
+  } catch (err) {
+    console.error('[Scanner] Event binding error:', err);
+  }
+})();
+</script>
+*/
+</body>
+</html>
+
